@@ -1,5 +1,13 @@
 [
  {
+  "id": "vintage-chaos-clash-januar-vintage",
+  "datei": "vintage-chaos-clash-januar.cube.json",
+  "name": "Vintage Chaos Clash Januar",
+  "format": "vintage",
+  "karten": 540,
+  "info": "aufgefrischt, 39 neue Karten"
+ },
+ {
   "id": "mein-cube-commander-20261124",
   "datei": "mein-cube-commander-20261124.cube.json",
   "name": "Mein Cube",
