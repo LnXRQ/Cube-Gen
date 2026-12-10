@@ -149,7 +149,8 @@ function zeichneStart() {
   const neu = S.drafts.filter(d => d.aktualisiert > (d.exportiert || 0)).length;
   $("#sync_zahl").hidden = !neu; $("#sync_zahl").textContent = neu;
   const c = S.cubes.find(x => x.id === S.wahl);
-  $("#los").disabled = !c || S.laedt.has(c.id);
+  // Nur solange die Kartendaten kommen, geht kein Draft. Fehlen nur Bilder, zeigt der Draft sie aus dem Netz.
+  $("#los").disabled = !c || (S.laedt.get(c.id) || {}).art === "daten";
   zeichneDbChip();
   zeichneNetz();
 }
@@ -191,12 +192,13 @@ function cubeMenue(c) {
   const b = c.bilder || {};
   const box = blatt(`<h2>${esc(c.name)}</h2>
     <p class="klein-text">${c.format === "commander" ? "Commander" : "Vintage"} · ${c.karten.length} Karten · Bilder ${b.da || 0} von ${b.gesamt || "?"}${c.quelle ? ` · ${esc(c.quelle)}` : ""}</p>
-    <button type="button" class="quelle" id="m_bilder">${ICON.laden}<span><b>Bilder laden</b><small>im WLAN, danach offline</small></span></button>
+    <button type="button" class="quelle" id="m_bilder">${ICON.laden}<span><b>${S.laedt.has(c.id) ? "Laden neu starten" : "Bilder laden"}</b><small>${S.laedt.has(c.id) ? "falls es hängt – fertige Bilder bleiben" : "im WLAN, danach offline"}</small></span></button>
     <button type="button" class="quelle" id="m_weg">${ICON.weg}<span><b>Vom iPhone löschen</b><small>deine Drafts bleiben</small></span></button>`);
   box.querySelector("#m_bilder").onclick = () => { blattZu(); bilderLaden(c); };
   let sicher = false;
   box.querySelector("#m_weg").onclick = async ev => {
     if (!sicher) { sicher = true; ev.currentTarget.querySelector("b").textContent = "Wirklich löschen?"; return; }
+    neuerLauf(c.id); S.laedt.delete(c.id);          // ein laufendes Laden hört auf und legt den Cube nicht wieder an
     await loesche("cubes", c.id); blattZu(); await ladeAlles(); zeichneStart();
   };
 }
@@ -211,8 +213,9 @@ $("#cube_laden").onclick = async () => {
   try { liste = (await (await fetch("cubes/index.json", {cache: "no-cache"})).json()).filter(x => x.art !== "karten"); } catch (e) {}
   const ziel = box.querySelector("#q_liste");
   if (!ziel) return;
-  ziel.innerHTML = liste.length ? liste.map((x, i) => `<button type="button" class="quelle" data-mit="${i}" ${S.cubes.some(c => c.id === x.id) ? "disabled" : ""}>
-      ${x.format === "commander" ? ICON.commander : ICON.vintage}<span><b>${esc(x.name)}</b><small>${x.format === "commander" ? "Commander" : "Vintage"} · ${x.karten} Karten${x.info ? " · " + esc(x.info) : ""}${S.cubes.some(c => c.id === x.id) ? " · schon da" : ""}</small></span></button>`).join("")
+  // Schon geladene Cubes bleiben antippbar: Tippen lädt sie neu (z. B. nach einem abgebrochenen Laden), deine Drafts bleiben
+  ziel.innerHTML = liste.length ? liste.map((x, i) => `<button type="button" class="quelle" data-mit="${i}">
+      ${x.format === "commander" ? ICON.commander : ICON.vintage}<span><b>${esc(x.name)}</b><small>${x.format === "commander" ? "Commander" : "Vintage"} · ${x.karten} Karten${x.info ? " · " + esc(x.info) : ""}${S.cubes.some(c => c.id === x.id) ? " · schon da, tippen lädt neu" : ""}</small></span></button>`).join("")
     : `<p class="klein-text">${navigator.onLine ? "Keine mitgelieferten Cubes." : "Offline – mitgelieferte Cubes gibt es im WLAN."}</p>`;
   ziel.querySelectorAll("[data-mit]").forEach(b => b.onclick = async () => {
     const x = liste[+b.dataset.mit];
@@ -268,10 +271,16 @@ function listeAufnehmen(name, text) {
   };
 }
 
+// Jeder Ladevorgang bekommt eine Nummer. Startet ein neuer, hört der alte still auf – so lässt sich ein
+// abgebrochenes oder hängendes Laden jederzeit neu starten.
+const LAUF = new Map();
+function neuerLauf(id) { const n = (LAUF.get(id) || 0) + 1; LAUF.set(id, n); return () => LAUF.get(id) === n; }
+
 async function aufnehmen(p) {
   const id = p.id || (p.name || "cube").toLowerCase().replace(/[^a-z0-9]+/g, "-");
-  if (S.laedt.has(id)) return;
-  const status = (text, wert = 0, gesamt = 1) => { S.laedt.set(id, {text, wert, gesamt}); if (S.ansicht === "start") zeichneStart(); };
+  const aktiv = neuerLauf(id);
+  const status = (text, wert = 0, gesamt = 1) => { if (!aktiv()) return; S.laedt.set(id, {art: "daten", text, wert, gesamt, zuletzt: Date.now()}); if (S.ansicht === "start") zeichneStart(); };
+  status("Lade den Cube …", 0, 1);
   const platzhalter = {id, name: p.name, format: p.format, karten: p.karten || [], zeit_geladen: Date.now()};
   if (!S.cubes.some(c => c.id === id)) S.cubes.unshift(platzhalter);
   S.wahl = id;
@@ -288,17 +297,20 @@ async function aufnehmen(p) {
       status("Kartendaten von Scryfall …", 0, p.namen.length);
       karten = await ausScryfall(p, (w, g) => status("Kartendaten von Scryfall …", w, g));
     }
+    if (!aktiv()) return;                 // inzwischen neu gestartet
     if (!karten.length) throw new Error("Der Cube enthält keine Karten.");
     const c = {id, name: p.name, format: p.format, karten, syn: p.syn || {}, themen: p.themen || [], staemme: p.staemme || [],
       archetypen: p.archetypen || {}, mono: p.mono !== false, spieler: p.spieler || 8, runden: p.runden || 3,
       groesse: p.groesse || (p.format === "commander" ? 20 : 15), quelle: p.quelle || "", zeit: p.zeit || Date.now() / 1000,
       zeit_geladen: Date.now(), bilder: {da: 0, gesamt: 0}};
     await lege("cubes", c);
+    if (!aktiv()) return;
     S.laedt.delete(id);
     await ladeAlles();
     zeichneStart();
     await bilderLaden(c);
   } catch (e) {
+    if (!aktiv()) return;
     S.laedt.delete(id);
     await ladeAlles();
     zeichneStart();
@@ -328,40 +340,69 @@ async function ausScryfall(p, fortschritt) {
 }
 
 // Bilder einmal laden (im WLAN), danach liegen sie im Speicher der App und gehen offline
+// Ein Bild holen und speichern – mit Zeitlimit, damit ein hängender Download (iPhone im Hintergrund,
+// Funkloch) nicht das ganze Laden blockiert
+async function bildSpeichern(cache, u, mode, ms = 20000) {
+  const ab = new AbortController(), uhr = setTimeout(() => ab.abort(), ms);
+  try {
+    const r = await fetch(u, {mode, signal: ab.signal});
+    if (mode === "cors" && !r.ok) throw new Error(r.status);
+    await cache.put(u, r);
+  } finally { clearTimeout(uhr); }
+}
+
+// Startet immer neu: ein laufendes oder hängendes Laden für denselben Cube hört dann auf.
+// Schon gespeicherte Bilder werden übersprungen, es geht also dort weiter, wo es aufgehört hat.
 async function bilderLaden(c) {
-  if (S.laedt.has(c.id)) return;
+  const aktiv = neuerLauf(c.id);
   const urls = [...new Set(c.karten.flatMap(k => [k.bild, k.bild_rueck]).filter(Boolean))];
   let cache;
-  try { cache = await caches.open(BILDER); } catch (e) { return hinweis("Bilder können hier nicht gespeichert werden.", 4000); }
+  try { cache = await caches.open(BILDER); } catch (e) { S.laedt.delete(c.id); return hinweis("Bilder können hier nicht gespeichert werden.", 4000); }
   const fehlen = [];
   let da = 0;
   for (const u of urls) (await cache.match(u)) ? da++ : fehlen.push(u);
-  const melden = () => { S.laedt.set(c.id, {text: `Bilder ${da} von ${urls.length} …`, wert: da, gesamt: urls.length}); if (S.ansicht === "start") zeichneStart(); };
+  if (!aktiv()) return;
+  // Stand laufend sichern: wird die App zugemacht, weiß sie beim nächsten Öffnen, dass Bilder fehlen, und lädt weiter
+  const sichern = async () => { if (!aktiv()) return; c.bilder = {da, gesamt: urls.length}; try { await lege("cubes", c); } catch (e) {} };
+  const melden = () => {
+    if (!aktiv()) return;
+    S.laedt.set(c.id, {art: "bilder", text: `Bilder ${da} von ${urls.length} …`, wert: da, gesamt: urls.length, zuletzt: Date.now()});
+    if (S.ansicht === "start") zeichneStart();
+  };
+  await sichern();
   if (fehlen.length) {
     if (!navigator.onLine) { hinweis("Für die Bilder brauchst du Internet (am besten WLAN).", 4000); }
     else {
       melden();
-      let fehler = 0;
+      let fehler = 0, inFolge = 0, stopp = false;
+      const weiter = () => aktiv() && !stopp;
       const hol = async u => {
-        try {
-          let r = await fetch(u, {mode: "cors"});
-          if (!r.ok) throw new Error(r.status);
-          await cache.put(u, r);
-        } catch (e) {
-          try { await cache.put(u, await fetch(u, {mode: "no-cors"})); } catch (e2) { fehler++; da--; }
+        if (!weiter()) return;
+        try { await bildSpeichern(cache, u, "cors"); inFolge = 0; }
+        catch (e) {
+          try {
+            if (e.name === "AbortError") throw e;          // Zeitlimit: kein zweiter Versuch, das Netz hängt
+            await bildSpeichern(cache, u, "no-cors"); inFolge = 0;
+          } catch (e2) {
+            fehler++; da--;
+            if (++inFolge >= 12) stopp = true;               // Netz weg: aufhören statt ewig weiterzuversuchen
+          }
         }
         da++;
         if (da % 8 === 0 || da === urls.length) melden();
+        if (da % 40 === 0) sichern();
       };
       const cdn = fehlen.filter(u => !u.startsWith(SCRYFALL)), api = fehlen.filter(u => u.startsWith(SCRYFALL));
       let i = 0;
-      await Promise.all(Array.from({length: 6}, async () => { while (i < cdn.length) await hol(cdn[i++]); }));
-      for (const u of api) { await hol(u); await pause(110); }       // Scryfall-API: höchstens 10 pro Sekunde
-      if (fehler) hinweis(`${fehler} Bilder kamen nicht an – später nochmal „Bilder laden“.`, 5000);
+      await Promise.all(Array.from({length: 6}, async () => { while (weiter() && i < cdn.length) await hol(cdn[i++]); }));
+      for (const u of api) { if (!weiter()) break; await hol(u); await pause(110); }       // Scryfall-API: höchstens 10 pro Sekunde
+      if (!aktiv()) return;
+      if (stopp) hinweis(`Die Bilder kommen gerade nicht an (${da} von ${urls.length} sind da). Sobald du wieder Netz hast, geht es von selbst weiter, oder tippe beim Cube auf „…“ → „Bilder laden“.`, 7000);
+      else if (fehler) hinweis(`${fehler} Bilder kamen nicht an – später nochmal „Bilder laden“.`, 5000);
     }
   }
-  c.bilder = {da, gesamt: urls.length};
-  await lege("cubes", c);
+  if (!aktiv()) return;
+  await sichern();
   S.laedt.delete(c.id);
   await ladeAlles();
   if (S.ansicht === "start") zeichneStart();
@@ -826,5 +867,15 @@ if ("serviceWorker" in navigator) {
 await ladeAlles();
 zeichneStart();
 gcNachtragen();
-// Cubes, deren Bilder noch fehlen, im WLAN still weiterladen
-for (const c of S.cubes) if (navigator.onLine && c.bilder && c.bilder.da < c.bilder.gesamt) bilderLaden(c);
+// Cubes, deren Bilder noch fehlen, im WLAN still weiterladen – auch wenn das erste Laden abgebrochen wurde
+// (dann steht noch keine Gesamtzahl drin)
+for (const c of S.cubes) if (navigator.onLine && (!c.bilder || !c.bilder.gesamt || c.bilder.da < c.bilder.gesamt)) bilderLaden(c);
+// Zurück in der App: Ein Laden, das im Hintergrund stehen geblieben ist oder aufgegeben hat, startet neu und macht weiter
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState !== "visible" || !navigator.onLine) return;
+  for (const c of S.cubes) {
+    const l = S.laedt.get(c.id), b = c.bilder || {};
+    if (l ? l.art === "bilder" && Date.now() - (l.zuletzt || 0) > 10000 : b.gesamt && b.da < b.gesamt) bilderLaden(c);
+  }
+});
+addEventListener("online", () => { for (const c of S.cubes) if (c.bilder && c.bilder.gesamt && c.bilder.da < c.bilder.gesamt && !S.laedt.has(c.id)) bilderLaden(c); });
