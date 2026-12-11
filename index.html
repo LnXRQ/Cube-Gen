@@ -67,6 +67,23 @@
     </div>
   </section>
 
+  <!-- ======================================================= Karten aussuchen: rechts wischen = rein, links = nein -->
+  <section id="wahl" class="ansicht" hidden aria-label="Karten aussuchen">
+    <header class="kopf">
+      <button type="button" class="rund klein" id="w_zurueck" aria-label="Zurück"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button>
+      <div class="pick-titel"><b>Aussuchen</b><span class="zaehler" id="w_zahl"></span></div>
+      <button type="button" class="chip-knopf" id="w_fertig" aria-label="Deine Auswahl"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span id="w_rein">0</span></button>
+    </header>
+    <div class="w-filter" id="w_filter"></div>
+    <div class="w-buehne" id="w_buehne"></div>
+    <div class="w-info" id="w_info"></div>
+    <div class="w-knoepfe">
+      <button type="button" class="w-nein" id="w_nein" aria-label="Nicht nehmen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      <button type="button" class="w-undo" id="w_undo" aria-label="Rückgängig"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
+      <button type="button" class="w-ja" id="w_ja" aria-label="In den Cube"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
+    </div>
+  </section>
+
   <!-- ======================================================= Bot-Decks -->
   <section id="bots" class="ansicht" hidden aria-label="Bot-Decks">
     <header class="kopf">

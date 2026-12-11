@@ -19,6 +19,7 @@ const ICON = {
   offline: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 2l20 20"/><path d="M7 18a4.5 4.5 0 0 1-.6-8.96 6 6 0 0 1 1.7-3.1M11 6.2A6 6 0 0 1 18 8.5a4 4 0 0 1 2 7.2"/></svg>`,
   mehr: `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg>`,
   stern: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.6 6.9L22 12l-7.4 3.1L12 22l-2.6-6.9L2 12l7.4-3.1z"/></svg>`,
+  wischen: `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="3" width="10" height="14" rx="1.6" transform="rotate(12 12 10)"/><path d="M3 20h6M15 20h6M18 17.5l3 2.5-3 2.5M6 17.5L3 20l3 2.5"/></svg>`,
 };
 
 // ================================================================ Speicher auf dem iPhone (IndexedDB)
@@ -76,7 +77,7 @@ function hinweis(text, ms = 2600) {
 }
 function zeige(name) {
   S.ansicht = name;
-  for (const v of ["start", "draft", "deck", "bots"]) $("#" + v).hidden = v !== name;
+  for (const v of ["start", "draft", "deck", "bots", "wahl"]) $("#" + v).hidden = v !== name;
 }
 function blatt(html) {
   $("#blatt_inhalt").innerHTML = html;
@@ -192,8 +193,12 @@ function cubeMenue(c) {
   const b = c.bilder || {};
   const box = blatt(`<h2>${esc(c.name)}</h2>
     <p class="klein-text">${c.format === "commander" ? "Commander" : "Vintage"} · ${c.karten.length} Karten · Bilder ${b.da || 0} von ${b.gesamt || "?"}${c.quelle ? ` · ${esc(c.quelle)}` : ""}</p>
+    <button type="button" class="quelle" id="m_wahl">${ICON.wischen}<span><b>Karten aussuchen</b><small>wischen: rechts kommt in den Cube, links nicht</small></span></button>
+    ${(c.druck || []).length ? `<button type="button" class="quelle" id="m_druck">${ICON.datei}<span><b>Druckliste · ${c.druck.length} ${c.druck.length === 1 ? "Karte" : "Karten"}</b><small>für proxxied kopieren</small></span></button>` : ""}
     <button type="button" class="quelle" id="m_bilder">${ICON.laden}<span><b>${S.laedt.has(c.id) ? "Laden neu starten" : "Bilder laden"}</b><small>${S.laedt.has(c.id) ? "falls es hängt – fertige Bilder bleiben" : "im WLAN, danach offline"}</small></span></button>
     <button type="button" class="quelle" id="m_weg">${ICON.weg}<span><b>Vom iPhone löschen</b><small>deine Drafts bleiben</small></span></button>`);
+  box.querySelector("#m_wahl").onclick = () => { blattZu(); oeffneWahl(c); };
+  const dr = box.querySelector("#m_druck"); if (dr) dr.onclick = () => druckBlatt(c);
   box.querySelector("#m_bilder").onclick = () => { blattZu(); bilderLaden(c); };
   let sicher = false;
   box.querySelector("#m_weg").onclick = async ev => {
@@ -202,6 +207,8 @@ function cubeMenue(c) {
     await loesche("cubes", c.id); blattZu(); await ladeAlles(); zeichneStart();
   };
 }
+
+const geaendert = id => { const c = S.cubes.find(x => x.id === id); return !!(c && (c.getauscht || []).length); };
 
 // ================================================================ Cube laden: mitgeliefert, aus Dateien oder als Liste
 $("#cube_laden").onclick = async () => {
@@ -215,10 +222,15 @@ $("#cube_laden").onclick = async () => {
   if (!ziel) return;
   // Schon geladene Cubes bleiben antippbar: Tippen lädt sie neu (z. B. nach einem abgebrochenen Laden), deine Drafts bleiben
   ziel.innerHTML = liste.length ? liste.map((x, i) => `<button type="button" class="quelle" data-mit="${i}">
-      ${x.format === "commander" ? ICON.commander : ICON.vintage}<span><b>${esc(x.name)}</b><small>${x.format === "commander" ? "Commander" : "Vintage"} · ${x.karten} Karten${x.info ? " · " + esc(x.info) : ""}${S.cubes.some(c => c.id === x.id) ? " · schon da, tippen lädt neu" : ""}</small></span></button>`).join("")
+      ${x.format === "commander" ? ICON.commander : ICON.vintage}<span><b>${esc(x.name)}</b><small>${x.format === "commander" ? "Commander" : "Vintage"} · ${x.karten} Karten${x.info ? " · " + esc(x.info) : ""}${geaendert(x.id) ? " · von dir geändert" : S.cubes.some(c => c.id === x.id) ? " · schon da, tippen lädt neu" : ""}</small></span></button>`).join("")
     : `<p class="klein-text">${navigator.onLine ? "Keine mitgelieferten Cubes." : "Offline – mitgelieferte Cubes gibt es im WLAN."}</p>`;
   ziel.querySelectorAll("[data-mit]").forEach(b => b.onclick = async () => {
     const x = liste[+b.dataset.mit];
+    // Hast du den Cube per Wischen geändert, holt Neuladen das Original zurück – erst nach zweitem Tippen
+    if (geaendert(x.id) && b.dataset.sicher !== "1") {
+      b.dataset.sicher = "1"; b.querySelector("small").textContent = "Nochmal tippen: lädt das Original, deine Tausche gehen verloren";
+      return;
+    }
     blattZu();
     try { aufnehmen(await (await fetch("cubes/" + x.datei)).json()); }
     catch (e) { hinweis("Laden fehlgeschlagen: " + e.message, 5000); }
@@ -363,7 +375,13 @@ async function bilderLaden(c) {
   for (const u of urls) (await cache.match(u)) ? da++ : fehlen.push(u);
   if (!aktiv()) return;
   // Stand laufend sichern: wird die App zugemacht, weiß sie beim nächsten Öffnen, dass Bilder fehlen, und lädt weiter
-  const sichern = async () => { if (!aktiv()) return; c.bilder = {da, gesamt: urls.length}; try { await lege("cubes", c); } catch (e) {} };
+  // Nur den Bilder-Stand schreiben, nicht den ganzen (vielleicht veralteten) Cube – sonst gingen Tausche verloren,
+  // und ein gelöschter Cube käme nicht wieder
+  const sichern = async () => {
+    if (!aktiv()) return;
+    c.bilder = {da, gesamt: urls.length};
+    try { const akt = await hole("cubes", c.id); if (akt && aktiv()) { akt.bilder = c.bilder; await lege("cubes", akt); } } catch (e) {}
+  };
   const melden = () => {
     if (!aktiv()) return;
     S.laedt.set(c.id, {art: "bilder", text: `Bilder ${da} von ${urls.length} …`, wert: da, gesamt: urls.length, zuletzt: Date.now()});
@@ -570,6 +588,215 @@ function zeichneBauen() {
       aufnehmen(p);
     } catch (e) { knopf.disabled = false; knopf.textContent = "Cube bauen"; const i = $("#b_info"); if (i) { i.className = "fehler-text"; i.textContent = e.message; } }
   };
+}
+
+// ================================================================ Karten aussuchen: wischen wie bei einer Dating-App
+// Rechts = kommt in den Cube, links = nicht. Für jede neue Karte geht die schwächste Karte derselben Farbe raus
+// (antippen wählt eine andere), so bleiben Kartenzahl und Farbverteilung gleich. Bewertet wird wie beim Cube-Bauen.
+const W = {cube: null, karten: [], punkte: {}, rein: [], nein: new Set(), verlauf: [], nurNeu: false, farbe: "", rausWahl: 0, laedt: false, fehler: ""};
+const W_FARBEN = [["W", "var(--W)"], ["U", "var(--U)"], ["B", "var(--B)"], ["R", "var(--R)"], ["G", "var(--G)"], ["Multi", "var(--M)"], ["Farblos", "var(--C)"], ["Land", "var(--L)"]];
+const wEntwurfId = c => "wahl:" + c.id;
+async function wSichern() {
+  if (!W.cube) return;
+  try { await lege("meta", {id: wEntwurfId(W.cube), rein: W.rein.map(p => ({k: p.k, raus: p.raus ? p.raus.id : null})), nein: [...W.nein]}); } catch (e) {}
+}
+async function oeffneWahl(c) {
+  if (!S.db) { hinweis("Dafür braucht die App alle Karten auf dem iPhone.", 4000); return dbMenue(); }
+  const alt = await hole("meta", wEntwurfId(c)).catch(() => null);
+  Object.assign(W, {cube: c, karten: [], punkte: {}, verlauf: [], farbe: "", rausWahl: 0, fehler: "",
+    nein: new Set((alt && alt.nein) || []),
+    rein: ((alt && alt.rein) || []).map(p => ({k: p.k, raus: c.karten.find(x => x.id === p.raus) || null}))});
+  zeige("wahl");
+  await wLaden();
+}
+async function wLaden() {
+  const c = W.cube;
+  W.laedt = true; W.fehler = ""; wZeichnen();
+  try {
+    await dbImMotor();
+    const r = await rufe("vorschlaege", {namen: c.karten.map(k => k.name), format: c.format, nur_neu: W.nurNeu, anzahl: 300, ohne: [...W.nein].slice(-1500)});
+    if (W.cube !== c) return;
+    W.karten = r.karten; W.punkte = r.cube; W.neuAb = r.neu_ab;
+  } catch (e) { W.fehler = e.message; }
+  W.laedt = false; W.rausWahl = 0; wZeichnen();
+}
+// Karten im Stapel: noch nicht entschieden und passend zum Farbfilter
+function wStapel() {
+  const drin = new Set([...W.rein.map(p => p.k.key), ...W.cube.karten.map(k => k.key)]);
+  return W.karten.filter(k => !W.nein.has(k.name) && !drin.has(k.key) && (!W.farbe || k.fach === W.farbe));
+}
+// Wer für eine Karte rausgeht: die schwächsten Cube-Karten derselben Farbe, die noch nicht vergeben sind
+function wRausListe(fach) {
+  const vergeben = new Set(W.rein.map(p => p.raus && p.raus.id));
+  return W.cube.karten.filter(k => k.fach === fach && !vergeben.has(k.id))
+    .sort((a, b) => (W.punkte[a.key] ?? 0) - (W.punkte[b.key] ?? 0)).slice(0, 6);
+}
+function wDaten(k) {
+  const teile = [k.jahr, k.vorbild ? `in ${k.vorbild} % der ${W.cube.format === "commander" ? "Commander" : "Vintage"}-Cubes` : "",
+    k.turnier ? `Turniere ${k.turnier} %` : "", k.elo ? `Elo ${k.elo}` : ""].filter(Boolean);
+  return esc(teile.join(" · ")) + (k.gedruckt ? ` <em class="w-marke">schon gedruckt</em>` : "");
+}
+function wKarte(k, klasse) {
+  return `<div class="w-karte ${klasse}" data-key="${esc(k.key)}">
+    <span class="ersatz"><b>${esc(vorne(k.name))}</b><small>${esc(k.mana || "")}</small><small>${esc(k.typ || "")}</small><small>${esc(k.text || "")}</small></span>
+    ${k.bild ? `<img src="${esc(k.bild)}" alt="${esc(k.name)}" draggable="false" onerror="this.remove()">` : ""}
+    <i class="w-stempel ja">Rein</i><i class="w-stempel nein">Nein</i></div>`;
+}
+function wZeichnen() {
+  if (S.ansicht !== "wahl") return;
+  const c = W.cube, stapel = wStapel();
+  $("#w_rein").textContent = W.rein.length;
+  $("#w_zahl").textContent = W.laedt ? "" : `${stapel.length} übrig`;
+  $("#w_filter").innerHTML = `<div class="segmente w-seg">${[[false, "Alle"], [true, "Neu"]].map(([v, t]) => `<button type="button" data-neu="${v}" aria-pressed="${W.nurNeu === v}">${t}</button>`).join("")}</div>
+    <div class="w-farben">${W_FARBEN.map(([f, farbe]) => `<button type="button" data-farbe="${f}" aria-pressed="${W.farbe === f}" aria-label="${f}" style="--f:${farbe}"><i></i></button>`).join("")}</div>`;
+  const buehne = $("#w_buehne"), info = $("#w_info");
+  $("#w_ja").disabled = $("#w_nein").disabled = W.laedt || !stapel.length;
+  $("#w_undo").disabled = !W.verlauf.length;
+  if (W.laedt) { buehne.innerHTML = `<div class="lade"><i></i><span>Suche starke Karten für „${esc(c.name)}“ …</span></div>`; info.innerHTML = ""; return; }
+  if (W.fehler) { buehne.innerHTML = `<p class="fehler-text">${esc(W.fehler)}</p>`; info.innerHTML = ""; return; }
+  if (!stapel.length) {
+    buehne.innerHTML = `<div class="w-leer"><b>Keine Karten mehr</b><span>${W.farbe ? "Nimm den Farbfilter raus oder schau dir deine Auswahl an." : "Schau dir deine Auswahl an."}</span></div>`;
+    info.innerHTML = ""; return;
+  }
+  const k = stapel[0], weiter = stapel[1];
+  buehne.innerHTML = `<div class="w-stapel">${weiter ? wKarte(weiter, "hinten") : ""}${wKarte(k, "oben")}</div>`;
+  for (const n of stapel.slice(1, 4)) if (n.bild) { const i = new Image(); i.src = n.bild; }      // die nächsten Bilder vorladen
+  const raus = wRausListe(k.fach), r = raus[W.rausWahl % Math.max(1, raus.length)];
+  info.innerHTML = `<p class="w-daten">${wDaten(k)}</p>
+    ${r ? `<button type="button" class="w-raus" id="w_raus"><span>Dafür raus</span><b>${esc(vorne(r.name))}</b>${raus.length > 1 ? `<small>ändern</small>` : ""}</button>`
+      : `<p class="klein-text">Kommt zusätzlich in den Cube.</p>`}`;
+  const rb = $("#w_raus");
+  if (rb) rb.onclick = () => { W.rausWahl = (W.rausWahl + 1) % raus.length; wZeichnen(); };
+  wischbar(buehne.querySelector(".w-karte.oben"), k);
+}
+function wischbar(el, k) {
+  let x0 = 0, y0 = 0, t0 = 0, dx = 0, dy = 0, aktiv = false;
+  const setze = () => {
+    el.style.transform = `translate(${dx}px, ${dy * 0.35}px) rotate(${dx / 18}deg)`;
+    el.style.setProperty("--ja", Math.max(0, Math.min(1, dx / 90)));
+    el.style.setProperty("--nein", Math.max(0, Math.min(1, -dx / 90)));
+  };
+  el.addEventListener("pointerdown", ev => {
+    aktiv = true; x0 = ev.clientX; y0 = ev.clientY; t0 = performance.now(); dx = dy = 0;
+    el.setPointerCapture(ev.pointerId); el.classList.add("zieht");
+  });
+  el.addEventListener("pointermove", ev => { if (!aktiv) return; dx = ev.clientX - x0; dy = ev.clientY - y0; setze(); });
+  const ende = ev => {
+    if (!aktiv) return;
+    aktiv = false; el.classList.remove("zieht");
+    const dt = performance.now() - t0, v = dx / Math.max(1, dt);
+    if (ev.type === "pointerup" && Math.abs(dx) < 8 && Math.abs(dy) < 8 && dt < 400) { el.style.transform = ""; return zoom(k); }
+    if (dx > 100 || (v > 0.55 && dx > 30)) return wEntscheide(true, el, dy);
+    if (dx < -100 || (v < -0.55 && dx < -30)) return wEntscheide(false, el, dy);
+    dx = dy = 0; setze();
+  };
+  el.addEventListener("pointerup", ende);
+  el.addEventListener("pointercancel", ende);
+}
+let wBusy = false;
+async function wEntscheide(ja, el, dy = 0) {
+  if (wBusy) return;
+  const stapel = wStapel(), k = stapel[0];
+  if (!k) return;
+  wBusy = true;
+  el = el || $("#w_buehne .w-karte.oben");
+  if (el) {
+    el.classList.add("fliegt");
+    el.style.setProperty(ja ? "--ja" : "--nein", 1);
+    el.style.transform = `translate(${ja ? 130 : -130}vw, ${dy * 0.35}px) rotate(${ja ? 28 : -28}deg)`;
+    await pause(260);
+  }
+  if (ja) {
+    const raus = wRausListe(k.fach);
+    W.rein.push({k, raus: raus.length ? raus[W.rausWahl % raus.length] : null});
+    W.verlauf.push({ja: true});
+  } else {
+    W.nein.add(k.name);
+    W.verlauf.push({ja: false, name: k.name});
+  }
+  W.rausWahl = 0; wBusy = false;
+  wZeichnen(); wSichern();
+  if (ja && W.rein.length === 1) hinweis("Rein! Oben rechts siehst du deine Auswahl.");
+}
+function wRueckgaengig() {
+  const v = W.verlauf.pop(); if (!v) return;
+  if (v.ja) W.rein.pop(); else W.nein.delete(v.name);
+  W.rausWahl = 0; wZeichnen(); wSichern();
+}
+$("#w_ja").onclick = () => wEntscheide(true);
+$("#w_nein").onclick = () => wEntscheide(false);
+$("#w_undo").onclick = wRueckgaengig;
+$("#w_zurueck").onclick = async () => { await wSichern(); W.cube = null; await ladeAlles(); zeichneStart(); };
+$("#w_filter").addEventListener("click", ev => {
+  const n = ev.target.closest("[data-neu]");
+  if (n) { const v = n.dataset.neu === "true"; if (v !== W.nurNeu) { W.nurNeu = v; wLaden(); } return; }
+  const f = ev.target.closest("[data-farbe]");
+  if (f) { W.farbe = W.farbe === f.dataset.farbe ? "" : f.dataset.farbe; W.rausWahl = 0; wZeichnen(); }
+});
+addEventListener("keydown", ev => {
+  if (S.ansicht !== "wahl" || !$("#blatt").hidden || !$("#zoom").hidden) return;
+  if (ev.key === "ArrowRight") wEntscheide(true);
+  else if (ev.key === "ArrowLeft") wEntscheide(false);
+  else if (ev.key === "Backspace") wRueckgaengig();
+});
+$("#w_fertig").onclick = wAuswahl;
+function wAuswahl() {
+  const c = W.cube; if (!c) return;
+  const box = blatt(`<h2>Deine Auswahl</h2>
+    ${W.rein.length ? `<p class="klein-text">${W.rein.length} ${W.rein.length === 1 ? "Karte kommt" : "Karten kommen"} in „${esc(c.name)}“. Die Kartenzahl bleibt gleich.</p>
+      <div class="w-liste">${W.rein.map((p, i) => `<div class="w-paar"><span><b class="plus">+ ${esc(vorne(p.k.name))}</b>${p.raus ? `<small class="minus">− ${esc(vorne(p.raus.name))}</small>` : `<small>zusätzlich</small>`}</span>
+        <button type="button" class="weg" data-weg="${i}" aria-label="${esc(vorne(p.k.name))} wieder rausnehmen">${ICON.weg}</button></div>`).join("")}</div>
+      <button type="button" class="gross" id="w_ueber">In den Cube übernehmen</button>`
+      : `<p class="klein-text">Noch keine Karte ausgesucht. Wisch eine Karte nach rechts oder tippe auf den Haken.</p>`}
+    ${W.nein.size ? `<button type="button" class="quelle" id="w_nein_zurueck">${ICON.weg}<span><b>${W.nein.size} abgelehnte wieder zeigen</b><small>sie kommen zurück in den Stapel</small></span></button>` : ""}`);
+  box.querySelectorAll("[data-weg]").forEach(b => b.onclick = () => {
+    W.rein.splice(+b.dataset.weg, 1); W.verlauf = W.verlauf.filter(v => !v.ja); wSichern(); wZeichnen(); wAuswahl();
+  });
+  const u = box.querySelector("#w_ueber"); if (u) u.onclick = wUebernehmen;
+  const nz = box.querySelector("#w_nein_zurueck");
+  if (nz) nz.onclick = () => { W.nein.clear(); W.verlauf = W.verlauf.filter(v => v.ja); blattZu(); wSichern(); wLaden(); };
+}
+async function wUebernehmen() {
+  const c = W.cube; if (!c || !W.rein.length) return;
+  neuerLauf(c.id); S.laedt.delete(c.id);                  // laufendes Bilder-Laden stoppen, sonst schreibt es den alten Cube zurück
+  const raus = new Set(W.rein.map(p => p.raus && p.raus.id).filter(Boolean));
+  const felder = ["punkte", "jahr", "elo", "turnier", "gedruckt"];
+  for (const p of W.rein) W.punkte[p.k.key] = p.k.punkte;      // neue Karten gelten nicht als schwach, wenn du weiter wischst
+  const neu = W.rein.map(p => { const k = {...p.k}; for (const f of felder) delete k[f]; return k; });
+  c.karten = c.karten.filter(k => !raus.has(k.id)).concat(neu);
+  c.karten.forEach((k, i) => { k.id = "k" + i; });
+  const jetzt = Date.now();
+  c.getauscht = [...(c.getauscht || []), ...W.rein.map(p => ({rein: p.k.name, raus: p.raus ? p.raus.name : null, zeit: jetzt}))];
+  c.druck = [...new Set([...(c.druck || []), ...W.rein.filter(p => !p.k.gedruckt).map(p => p.k.name)])];
+  c.bilder = {da: 0, gesamt: 0};
+  const anzahl = W.rein.length;
+  await lege("cubes", c);
+  W.rein = []; W.verlauf = []; await wSichern();
+  blattZu();
+  await ladeAlles();
+  const frisch = S.cubes.find(x => x.id === c.id);
+  W.cube = frisch || c;
+  wZeichnen();
+  druckBlatt(W.cube, `${anzahl} ${anzahl === 1 ? "Karte ist" : "Karten sind"} jetzt im Cube.`);
+  if (frisch) bilderLaden(frisch);
+}
+// Druckliste für proxxied: eine Karte pro Zeile („1 Name“)
+function druckBlatt(c, oben = "") {
+  const namen = c.druck || [], text = namen.map(n => "1 " + n).join("\n");
+  const box = blatt(`<h2>Druckliste</h2>
+    ${oben ? `<p class="klein-text">${esc(oben)}</p>` : ""}
+    ${namen.length ? `<p class="klein-text">${namen.length} neue ${namen.length === 1 ? "Karte" : "Karten"} zum Drucken. Karten, die du schon gedruckt hast, stehen nicht drauf.</p>
+      <textarea class="w-druck" readonly rows="${Math.min(10, namen.length + 1)}">${esc(text)}</textarea>
+      <button type="button" class="gross" id="d_kopieren">Kopieren</button>
+      <button type="button" class="quelle" id="d_erledigt">${ICON.ok}<span><b>Ist gedruckt</b><small>leert die Liste</small></span></button>`
+      : `<p class="klein-text">Nichts zu drucken – alle neuen Karten hast du schon.</p>`}`);
+  const kop = box.querySelector("#d_kopieren");
+  if (kop) kop.onclick = async () => {
+    try { await navigator.clipboard.writeText(text); hinweis("Kopiert – jetzt in proxxied einfügen."); }
+    catch (e) { const t = box.querySelector("textarea"); t.focus(); t.select(); hinweis("Markiert – jetzt kopieren."); }
+  };
+  const erl = box.querySelector("#d_erledigt");
+  if (erl) erl.onclick = async () => { c.druck = []; await lege("cubes", c); blattZu(); await ladeAlles(); if (S.ansicht === "start") zeichneStart(); hinweis("Druckliste geleert."); };
 }
 
 // ================================================================ Draft starten: der Tisch

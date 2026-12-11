@@ -142,6 +142,59 @@ svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-l
 .pips{display:inline-flex;gap:3px}
 .pips i{width:11px;height:11px;border-radius:50%}
 
+/* ------------------------------------------------ Karten aussuchen (wischen) */
+#wahl{gap:10px}
+.w-filter{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:none}
+.w-seg{flex:none;width:112px;gap:5px}
+.w-seg button{min-height:36px;font-size:15px;padding:0}
+.w-farben{display:flex;gap:3px;overflow-x:auto;padding:2px;min-width:0}
+.w-farben button{width:26px;height:26px;flex:none;border-radius:50%;border:1px solid var(--eis-hauch);background:rgba(3,12,17,.6);display:grid;place-items:center;padding:0}
+.w-farben i{width:12px;height:12px;border-radius:50%;background:var(--f)}
+.w-farben button[aria-pressed="true"]{border-color:var(--glut);box-shadow:0 0 0 2px rgba(255,181,71,.45)}
+.w-buehne{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;container-type:size}
+.w-stapel{position:relative;height:min(100cqh,calc(100cqw * 1.397));aspect-ratio:63/88}
+.w-karte{position:absolute;inset:0;border-radius:4.75%/3.5%;background:#0b1d24;box-shadow:0 14px 34px rgba(0,0,0,.6);touch-action:none;
+  transition:transform .26s ease-out;will-change:transform;cursor:grab}
+.w-karte.zieht{transition:none;cursor:grabbing}
+.w-karte.fliegt{transition:transform .26s ease-in}
+.w-karte.hinten{transform:translateY(12px) scale(.94);filter:brightness(.5);pointer-events:none}
+.w-karte img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit;pointer-events:none;-webkit-touch-callout:none}
+.w-karte .ersatz{position:absolute;inset:0;display:flex;flex-direction:column;gap:8px;padding:16px;border-radius:inherit;border:1px solid var(--eis-matt);
+  background:linear-gradient(160deg,#10303c,#071820);font-size:15px;overflow:hidden}
+.w-karte .ersatz b{font-size:19px}
+.w-karte .ersatz small{color:var(--asche)}
+.w-stempel{position:absolute;top:8%;padding:4px 12px;border:3px solid;border-radius:10px;font:var(--zier-w) 28px/1 var(--zier);font-style:normal;
+  text-transform:uppercase;letter-spacing:.06em;background:rgba(3,12,17,.6);pointer-events:none}
+.w-stempel.ja{left:7%;color:var(--glut);border-color:var(--glut);transform:rotate(-14deg);opacity:var(--ja,0)}
+.w-stempel.nein{right:7%;color:var(--rot);border-color:var(--rot);transform:rotate(14deg);opacity:var(--nein,0)}
+.w-info{flex:none;display:flex;flex-direction:column;align-items:center;gap:8px;min-height:74px}
+.w-daten{margin:0;text-align:center;font-size:14px;color:var(--asche);text-wrap:balance}
+.w-marke{font-style:normal;color:var(--gruen);font-weight:700;white-space:nowrap}
+.w-raus{display:inline-flex;align-items:baseline;gap:8px;max-width:100%;min-height:40px;padding:8px 16px;border-radius:999px;
+  border:1px solid rgba(255,122,100,.45);background:rgba(255,122,100,.08);font-size:15px}
+.w-raus span{color:var(--asche);flex:none}
+.w-raus b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.w-raus small{color:var(--eis);font-size:13px;flex:none}
+.w-knoepfe{flex:none;display:flex;align-items:center;justify-content:center;gap:28px}
+.w-nein,.w-ja,.w-undo{display:grid;place-items:center;border-radius:50%;padding:0}
+.w-nein{width:66px;height:66px;border:2px solid var(--rot);background:rgba(255,122,100,.08);color:var(--rot)}
+.w-ja{width:76px;height:76px;border:0;background:linear-gradient(180deg,var(--glut-hell),var(--glut));color:#2a1700;box-shadow:0 0 24px rgba(255,181,71,.45)}
+.w-undo{width:46px;height:46px;border:1px solid var(--eis-matt);background:var(--glas);color:var(--eis-hell)}
+.w-nein svg,.w-ja svg{width:30px;height:30px;stroke-width:2.4}
+.w-undo svg{width:20px;height:20px}
+.w-nein:disabled,.w-ja:disabled,.w-undo:disabled{opacity:.35;box-shadow:none}
+.w-leer{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;color:var(--asche);max-width:280px}
+.w-leer b{font:var(--zier-w) 22px/1.2 var(--zier);color:var(--text)}
+.w-liste{display:flex;flex-direction:column;gap:8px}
+.w-paar{display:flex;align-items:center;gap:10px;padding:10px 6px 10px 14px;border-radius:12px;border:1px solid var(--eis-hauch);background:rgba(3,12,17,.55)}
+.w-paar span{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.w-paar .plus{color:var(--glut-hell);font-weight:700}
+.w-paar .minus{color:var(--asche);font-size:14px}
+.w-paar .weg{width:36px;height:36px;flex:none;border-radius:50%;border:0;background:transparent;color:var(--asche);display:grid;place-items:center;padding:0}
+.w-paar .weg svg{width:18px;height:18px}
+.w-druck{width:100%;border-radius:12px;border:1px solid var(--eis-matt);background:rgba(0,0,0,.35);color:var(--text);padding:10px 12px;
+  font:15px/1.4 var(--ui);resize:vertical;-webkit-user-select:text;user-select:text}
+
 /* ------------------------------------------------ Unterseite */
 .schleier{position:fixed;inset:0;background:rgba(1,5,8,.66);z-index:20}
 .blatt{position:fixed;left:0;right:0;bottom:0;z-index:21;max-height:88vh;display:flex;flex-direction:column;gap:12px;
@@ -184,5 +237,5 @@ svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-l
 .lade{display:grid;place-items:center;gap:10px;padding:30px 0;color:var(--asche)}
 .lade i{width:34px;height:34px;border-radius:50%;border:3px solid var(--eis-hauch);border-top-color:var(--eis);animation:dreh 1s linear infinite}
 @keyframes dreh{to{transform:rotate(360deg)}}
-@media (prefers-reduced-motion:reduce){.foil,.lade i{animation:none}.blatt{animation:none}.karte{transition:none}}
+@media (prefers-reduced-motion:reduce){.foil,.lade i{animation:none}.blatt{animation:none}.karte,.w-karte,.w-karte.fliegt{transition:none}}
 @media (min-width:700px){.paket{grid-template-columns:repeat(5,minmax(0,1fr))}.raster{grid-template-columns:repeat(6,minmax(0,1fr))}#app{max-width:1000px;margin:0 auto}}
