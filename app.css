@@ -144,11 +144,16 @@ svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-l
 
 /* ------------------------------------------------ Karten aussuchen (wischen) */
 #wahl{gap:10px}
-.w-filter{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:none}
-.w-seg{flex:none;width:112px;gap:5px}
-.w-seg button{min-height:36px;font-size:15px;padding:0}
-.w-farben{display:flex;gap:3px;overflow-x:auto;padding:2px;min-width:0}
-.w-farben button{width:26px;height:26px;flex:none;border-radius:50%;border:1px solid var(--eis-hauch);background:rgba(3,12,17,.6);display:grid;place-items:center;padding:0}
+.w-filter{display:flex;flex-direction:column;gap:8px;flex:none;min-width:0}
+.w-sets{display:flex;gap:6px;overflow-x:auto;padding:2px;margin:0 -2px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.w-sets::-webkit-scrollbar{display:none}
+.w-sets button{flex:none;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:1px;min-height:46px;max-width:190px;
+  padding:4px 12px;border-radius:12px;border:1px solid var(--eis-matt);background:rgba(3,12,17,.6);text-align:left}
+.w-sets b{font-size:15px;font-weight:700;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.w-sets small{font-size:12px;color:var(--asche)}
+.w-sets button[aria-pressed="true"]{border-color:var(--glut);background:rgba(255,181,71,.14);color:var(--glut-hell)}
+.w-farben{display:flex;justify-content:center;gap:8px;padding:2px;min-width:0}
+.w-farben button{width:28px;height:28px;flex:none;border-radius:50%;border:1px solid var(--eis-hauch);background:rgba(3,12,17,.6);display:grid;place-items:center;padding:0}
 .w-farben i{width:12px;height:12px;border-radius:50%;background:var(--f)}
 .w-farben button[aria-pressed="true"]{border-color:var(--glut);box-shadow:0 0 0 2px rgba(255,181,71,.45)}
 .w-buehne{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;container-type:size}

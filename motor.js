@@ -44,6 +44,14 @@ def aufruf(op, roh):
             raise ValueError("Erst alle Karten laden.")
         return json.dumps(BESTAND.vorschlaege(d["namen"], d["format"], bool(d.get("nur_neu")), int(d.get("anzahl") or 300),
                                               d.get("ohne") or []), ensure_ascii=False)
+    if op == "neue_sets":
+        if not BESTAND:
+            raise ValueError("Erst alle Karten laden.")
+        return json.dumps(BESTAND.neue_sets(d["format"]), ensure_ascii=False)
+    if op == "set_karten":
+        if not BESTAND:
+            raise ValueError("Erst alle Karten laden.")
+        return json.dumps(BESTAND.set_karten(d["namen"], d["format"], d["datum"], d.get("ohne") or []), ensure_ascii=False)
     if op == "aus_scryfall":
         return json.dumps(handy.aus_scryfall(d["karten"], d["format"], d.get("bekannt")), ensure_ascii=False)
     if op == "neu":

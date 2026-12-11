@@ -193,7 +193,7 @@ function cubeMenue(c) {
   const b = c.bilder || {};
   const box = blatt(`<h2>${esc(c.name)}</h2>
     <p class="klein-text">${c.format === "commander" ? "Commander" : "Vintage"} · ${c.karten.length} Karten · Bilder ${b.da || 0} von ${b.gesamt || "?"}${c.quelle ? ` · ${esc(c.quelle)}` : ""}</p>
-    <button type="button" class="quelle" id="m_wahl">${ICON.wischen}<span><b>Karten aussuchen</b><small>wischen: rechts kommt in den Cube, links nicht</small></span></button>
+    <button type="button" class="quelle" id="m_wahl">${ICON.wischen}<span><b>Karten aussuchen</b><small>die neuesten Sets durchwischen: rechts kommt in den Cube, links nicht</small></span></button>
     ${(c.druck || []).length ? `<button type="button" class="quelle" id="m_druck">${ICON.datei}<span><b>Druckliste · ${c.druck.length} ${c.druck.length === 1 ? "Karte" : "Karten"}</b><small>für proxxied kopieren</small></span></button>` : ""}
     <button type="button" class="quelle" id="m_bilder">${ICON.laden}<span><b>${S.laedt.has(c.id) ? "Laden neu starten" : "Bilder laden"}</b><small>${S.laedt.has(c.id) ? "falls es hängt – fertige Bilder bleiben" : "im WLAN, danach offline"}</small></span></button>
     <button type="button" class="quelle" id="m_weg">${ICON.weg}<span><b>Vom iPhone löschen</b><small>deine Drafts bleiben</small></span></button>`);
@@ -591,9 +591,31 @@ function zeichneBauen() {
 }
 
 // ================================================================ Karten aussuchen: wischen wie bei einer Dating-App
-// Rechts = kommt in den Cube, links = nicht. Für jede neue Karte geht die schwächste Karte derselben Farbe raus
-// (antippen wählt eine andere), so bleiben Kartenzahl und Farbverteilung gleich. Bewertet wird wie beim Cube-Bauen.
-const W = {cube: null, karten: [], punkte: {}, rein: [], nein: new Set(), verlauf: [], nurNeu: false, farbe: "", rausWahl: 0, laedt: false, fehler: ""};
+// Du wählst ein neues Set (oder „Beste“: die stärksten Karten, die dir fehlen) und wischst dich durch seine Karten:
+// rechts = kommt in den Cube, links = nicht. Für jede neue Karte geht die schwächste Karte derselben Farbe raus
+// (antippen wählt eine andere), so bleiben Kartenzahl und Farbverteilung gleich.
+const W = {cube: null, karten: [], punkte: {}, rein: [], nein: new Set(), verlauf: [], modus: "", sets: [], setNamen: {},
+  farbe: "", rausWahl: 0, laedt: false, fehler: ""};
+const SELTEN = {mythic: "Mythic", rare: "Rare", uncommon: "Uncommon", common: "Common", special: "Special", bonus: "Bonus"};
+// Set-Namen von Scryfall, einmal pro Woche aufgefrischt (offline gilt der letzte Stand, sonst das Kürzel)
+async function setNamen() {
+  let m = await hole("meta", "sets").catch(() => null);
+  if ((!m || Date.now() - m.zeit > 7 * 864e5) && navigator.onLine) {
+    try {
+      const j = await (await fetch(SCRYFALL + "/sets", {headers: {"Accept": "application/json"}})).json();
+      m = {id: "sets", zeit: Date.now(), sets: Object.fromEntries((j.data || []).map(x => [x.code, {name: x.name, typ: x.set_type}]))};
+      await lege("meta", m);
+    } catch (e) {}
+  }
+  return (m && m.sets) || {};
+}
+// Name einer Erscheinung: das Hauptset, nicht die Commander-Decks vom selben Tag
+function setName(s) {
+  const info = s.codes.map(([code]) => ({code, ...(W.setNamen[code] || {})}));
+  const haupt = info.find(x => x.typ === "expansion" || x.typ === "core") || info.find(x => x.name && !/commander/i.test(x.name)) || info[0];
+  return haupt.name || haupt.code.toUpperCase();
+}
+const setMonat = d => new Date(d + "T12:00:00").toLocaleDateString("de-DE", {month: "short", year: "numeric"});
 const W_FARBEN = [["W", "var(--W)"], ["U", "var(--U)"], ["B", "var(--B)"], ["R", "var(--R)"], ["G", "var(--G)"], ["Multi", "var(--M)"], ["Farblos", "var(--C)"], ["Land", "var(--L)"]];
 const wEntwurfId = c => "wahl:" + c.id;
 async function wSichern() {
@@ -603,10 +625,18 @@ async function wSichern() {
 async function oeffneWahl(c) {
   if (!S.db) { hinweis("Dafür braucht die App alle Karten auf dem iPhone.", 4000); return dbMenue(); }
   const alt = await hole("meta", wEntwurfId(c)).catch(() => null);
-  Object.assign(W, {cube: c, karten: [], punkte: {}, verlauf: [], farbe: "", rausWahl: 0, fehler: "",
+  Object.assign(W, {cube: c, karten: [], punkte: {}, verlauf: [], farbe: "", rausWahl: 0, fehler: "", sets: [],
     nein: new Set((alt && alt.nein) || []),
     rein: ((alt && alt.rein) || []).map(p => ({k: p.k, raus: c.karten.find(x => x.id === p.raus) || null}))});
-  zeige("wahl");
+  W.laedt = true;
+  zeige("wahl"); wZeichnen();
+  try {
+    await dbImMotor();
+    const [sets, namen] = await Promise.all([rufe("neue_sets", {format: c.format}), setNamen()]);
+    if (W.cube !== c) return;
+    W.sets = sets; W.setNamen = namen;
+    if (W.modus !== "beste" && !W.sets.some(s => s.datum === W.modus)) W.modus = W.sets.length ? W.sets[0].datum : "beste";   // Start: das neueste Set
+  } catch (e) { W.fehler = e.message; W.laedt = false; return wZeichnen(); }
   await wLaden();
 }
 async function wLaden() {
@@ -614,9 +644,11 @@ async function wLaden() {
   W.laedt = true; W.fehler = ""; wZeichnen();
   try {
     await dbImMotor();
-    const r = await rufe("vorschlaege", {namen: c.karten.map(k => k.name), format: c.format, nur_neu: W.nurNeu, anzahl: 300, ohne: [...W.nein].slice(-1500)});
+    const basis = {namen: c.karten.map(k => k.name), format: c.format, ohne: [...W.nein].slice(-1500)};
+    const r = W.modus === "beste" ? await rufe("vorschlaege", {...basis, anzahl: 300})
+      : await rufe("set_karten", {...basis, datum: W.modus});
     if (W.cube !== c) return;
-    W.karten = r.karten; W.punkte = r.cube; W.neuAb = r.neu_ab;
+    W.karten = r.karten; W.punkte = r.cube;
   } catch (e) { W.fehler = e.message; }
   W.laedt = false; W.rausWahl = 0; wZeichnen();
 }
@@ -632,7 +664,7 @@ function wRausListe(fach) {
     .sort((a, b) => (W.punkte[a.key] ?? 0) - (W.punkte[b.key] ?? 0)).slice(0, 6);
 }
 function wDaten(k) {
-  const teile = [k.jahr, k.vorbild ? `in ${k.vorbild} % der ${W.cube.format === "commander" ? "Commander" : "Vintage"}-Cubes` : "",
+  const teile = [W.modus === "beste" ? k.jahr : SELTEN[k.seltenheit] || "", k.vorbild ? `in ${k.vorbild} % der ${W.cube.format === "commander" ? "Commander" : "Vintage"}-Cubes` : "",
     k.turnier ? `Turniere ${k.turnier} %` : "", k.elo ? `Elo ${k.elo}` : ""].filter(Boolean);
   return esc(teile.join(" · ")) + (k.gedruckt ? ` <em class="w-marke">schon gedruckt</em>` : "");
 }
@@ -647,15 +679,20 @@ function wZeichnen() {
   const c = W.cube, stapel = wStapel();
   $("#w_rein").textContent = W.rein.length;
   $("#w_zahl").textContent = W.laedt ? "" : `${stapel.length} übrig`;
-  $("#w_filter").innerHTML = `<div class="segmente w-seg">${[[false, "Alle"], [true, "Neu"]].map(([v, t]) => `<button type="button" data-neu="${v}" aria-pressed="${W.nurNeu === v}">${t}</button>`).join("")}</div>
+  const leiste = $("#w_filter .w-sets"), links = leiste ? leiste.scrollLeft : null;
+  $("#w_filter").innerHTML = `<div class="w-sets">${W.sets.map(s => `<button type="button" data-modus="${esc(s.datum)}" aria-pressed="${W.modus === s.datum}"><b>${esc(setName(s))}</b><small>${esc(setMonat(s.datum))}</small></button>`).join("")}
+      <button type="button" data-modus="beste" aria-pressed="${W.modus === "beste"}"><b>Beste</b><small>aus allen Sets</small></button></div>
     <div class="w-farben">${W_FARBEN.map(([f, farbe]) => `<button type="button" data-farbe="${f}" aria-pressed="${W.farbe === f}" aria-label="${f}" style="--f:${farbe}"><i></i></button>`).join("")}</div>`;
   const buehne = $("#w_buehne"), info = $("#w_info");
   $("#w_ja").disabled = $("#w_nein").disabled = W.laedt || !stapel.length;
   $("#w_undo").disabled = !W.verlauf.length;
-  if (W.laedt) { buehne.innerHTML = `<div class="lade"><i></i><span>Suche starke Karten für „${esc(c.name)}“ …</span></div>`; info.innerHTML = ""; return; }
+  const neu = $("#w_filter .w-sets");
+  if (links !== null) neu.scrollLeft = links;
+  else { const an = neu.querySelector('[aria-pressed="true"]'); if (an) neu.scrollLeft = Math.max(0, an.offsetLeft - 16); }
+  if (W.laedt) { buehne.innerHTML = `<div class="lade"><i></i><span>${W.sets.length ? "Hole die Karten …" : "Suche die neuesten Sets …"}</span></div>`; info.innerHTML = ""; return; }
   if (W.fehler) { buehne.innerHTML = `<p class="fehler-text">${esc(W.fehler)}</p>`; info.innerHTML = ""; return; }
   if (!stapel.length) {
-    buehne.innerHTML = `<div class="w-leer"><b>Keine Karten mehr</b><span>${W.farbe ? "Nimm den Farbfilter raus oder schau dir deine Auswahl an." : "Schau dir deine Auswahl an."}</span></div>`;
+    buehne.innerHTML = `<div class="w-leer"><b>${W.modus === "beste" ? "Keine Karten mehr" : "Set durchgewischt"}</b><span>${W.farbe ? "Nimm den Farbfilter raus, such dir oben ein anderes Set aus oder schau dir deine Auswahl an." : "Such dir oben ein anderes Set aus oder schau dir deine Auswahl an."}</span></div>`;
     info.innerHTML = ""; return;
   }
   const k = stapel[0], weiter = stapel[1];
@@ -728,8 +765,8 @@ $("#w_nein").onclick = () => wEntscheide(false);
 $("#w_undo").onclick = wRueckgaengig;
 $("#w_zurueck").onclick = async () => { await wSichern(); W.cube = null; await ladeAlles(); zeichneStart(); };
 $("#w_filter").addEventListener("click", ev => {
-  const n = ev.target.closest("[data-neu]");
-  if (n) { const v = n.dataset.neu === "true"; if (v !== W.nurNeu) { W.nurNeu = v; wLaden(); } return; }
+  const m = ev.target.closest("[data-modus]");
+  if (m) { if (m.dataset.modus !== W.modus && !W.laedt) { W.modus = m.dataset.modus; W.farbe = ""; wLaden(); } return; }
   const f = ev.target.closest("[data-farbe]");
   if (f) { W.farbe = W.farbe === f.dataset.farbe ? "" : f.dataset.farbe; W.rausWahl = 0; wZeichnen(); }
 });
@@ -761,7 +798,8 @@ async function wUebernehmen() {
   neuerLauf(c.id); S.laedt.delete(c.id);                  // laufendes Bilder-Laden stoppen, sonst schreibt es den alten Cube zurück
   const raus = new Set(W.rein.map(p => p.raus && p.raus.id).filter(Boolean));
   const felder = ["punkte", "jahr", "elo", "turnier", "gedruckt"];
-  for (const p of W.rein) W.punkte[p.k.key] = p.k.punkte;      // neue Karten gelten nicht als schwach, wenn du weiter wischst
+  const werte = Object.values(W.punkte).filter(v => v > -50).sort((a, b) => a - b), mitte = werte.length ? werte[werte.length >> 1] : 0;
+  for (const p of W.rein) W.punkte[p.k.key] = p.k.punkte ?? mitte;   // neue Karten gelten nicht als schwach, wenn du weiter wischst
   const neu = W.rein.map(p => { const k = {...p.k}; for (const f of felder) delete k[f]; return k; });
   c.karten = c.karten.filter(k => !raus.has(k.id)).concat(neu);
   c.karten.forEach((k, i) => { k.id = "k" + i; });
