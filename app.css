@@ -171,6 +171,11 @@ svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-l
 .w-sets b{font-size:15px;font-weight:700;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .w-sets small{font-size:12px;color:var(--asche)}
 .w-sets button[aria-pressed="true"]{border-color:var(--glut);background:rgba(255,181,71,.14);color:var(--glut-hell)}
+.w-sets .w-pruefen{border-color:rgba(255,122,100,.5);background:rgba(255,122,100,.07)}
+.w-sets .w-pruefen[aria-pressed="true"]{border-color:var(--rot);background:rgba(255,122,100,.16);color:#ffc2b5}
+.w-raus.zurueck{border-color:rgba(111,227,161,.45);background:rgba(111,227,161,.08)}
+.w-paar .minus-gross{color:var(--rot);font-weight:700}
+.w-paar .zurueck-text{color:var(--gruen);font-size:14px}
 .w-farben{display:flex;justify-content:center;gap:8px;padding:2px;min-width:0}
 .w-farben button{width:28px;height:28px;flex:none;border-radius:50%;border:1px solid var(--eis-hauch);background:rgba(3,12,17,.6);display:grid;place-items:center;padding:0}
 .w-farben i{width:12px;height:12px;border-radius:50%;background:var(--f)}

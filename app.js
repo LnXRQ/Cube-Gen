@@ -603,13 +603,15 @@ function zeichneBauen() {
   };
 }
 
-// ================================================================ Karten aussuchen: wischen wie bei einer Dating-App
-// Du wählst ein neues Set (oder „Beste“: die stärksten Karten, die dir fehlen) und wischst dich durch seine Karten:
-// rechts = kommt in den Cube, links = nicht. Für jede neue Karte geht die schwächste Karte derselben Farbe raus
-// (antippen wählt eine andere), so bleiben Kartenzahl und Farbverteilung gleich.
-const W = {cube: null, karten: [], punkte: {}, rein: [], nein: new Set(), verlauf: [], modus: "", sets: [], setNamen: {},
-  farbe: "", rausWahl: 0, laedt: false, fehler: ""};
+// ================================================================ Karten wischen: wie bei einer Dating-App
+// Zwei Arten: Neue Sets (oder „Beste“) durchwischen – rechts = kommt in den Cube, links = nicht. Für jede neue Karte
+// geht die schwächste Karte derselben Farbe raus (antippen wählt eine andere), Kartenzahl und Farben bleiben gleich.
+// „Deine Neuen“ prüfen – die Karten im Cube, die nicht in deiner Kiste liegen, die schwächsten zuerst: rechts = bleibt,
+// links = fliegt raus. Dafür kommt die stärkste Karte derselben Farbe aus deiner Kiste zurück, die musst du nicht drucken.
+const W = {cube: null, karten: [], punkte: {}, rein: [], nein: new Set(), weg: [], bleibt: new Set(), zurueck: [], kiste: null,
+  verlauf: [], modus: "", sets: [], setNamen: {}, farbe: "", rausWahl: 0, laedt: false, fehler: ""};
 const SELTEN = {mythic: "Mythic", rare: "Rare", uncommon: "Uncommon", common: "Common", special: "Special", bonus: "Bonus"};
+const pruefen = () => W.modus === "pruefen";
 // Set-Namen von Scryfall, einmal pro Woche aufgefrischt (offline gilt der letzte Stand, sonst das Kürzel)
 async function setNamen() {
   let m = await hole("meta", "sets").catch(() => null);
@@ -633,14 +635,18 @@ const W_FARBEN = [["W", "var(--W)"], ["U", "var(--U)"], ["B", "var(--B)"], ["R",
 const wEntwurfId = c => "wahl:" + c.id;
 async function wSichern() {
   if (!W.cube) return;
-  try { await lege("meta", {id: wEntwurfId(W.cube), rein: W.rein.map(p => ({k: p.k, raus: p.raus ? p.raus.id : null})), nein: [...W.nein]}); } catch (e) {}
+  try {
+    await lege("meta", {id: wEntwurfId(W.cube), rein: W.rein.map(p => ({k: p.k, raus: p.raus ? p.raus.id : null})), nein: [...W.nein],
+      weg: W.weg.map(p => ({k: p.k, zurueck: p.zurueck})), bleibt: [...W.bleibt]});
+  } catch (e) {}
 }
 async function oeffneWahl(c) {
   if (!S.db) { hinweis("Dafür braucht die App alle Karten auf dem iPhone.", 4000); return dbMenue(); }
-  const alt = await hole("meta", wEntwurfId(c)).catch(() => null);
-  Object.assign(W, {cube: c, karten: [], punkte: {}, verlauf: [], farbe: "", rausWahl: 0, fehler: "", sets: [],
-    nein: new Set((alt && alt.nein) || []),
-    rein: ((alt && alt.rein) || []).map(p => ({k: p.k, raus: c.karten.find(x => x.id === p.raus) || null}))});
+  const alt = await hole("meta", wEntwurfId(c)).catch(() => null) || {};
+  Object.assign(W, {cube: c, karten: [], punkte: {}, verlauf: [], farbe: "", rausWahl: 0, fehler: "", sets: [], zurueck: [], kiste: null,
+    nein: new Set(alt.nein || []), bleibt: new Set(alt.bleibt || []),
+    weg: (alt.weg || []).filter(p => c.karten.some(k => k.key === p.k.key)),
+    rein: (alt.rein || []).map(p => ({k: p.k, raus: c.karten.find(x => x.id === p.raus) || null}))});
   W.laedt = true;
   zeige("wahl"); wZeichnen();
   try {
@@ -648,7 +654,7 @@ async function oeffneWahl(c) {
     const [sets, namen] = await Promise.all([rufe("neue_sets", {format: c.format}), setNamen()]);
     if (W.cube !== c) return;
     W.sets = sets; W.setNamen = namen;
-    if (W.modus !== "beste" && !W.sets.some(s => s.datum === W.modus)) W.modus = W.sets.length ? W.sets[0].datum : "beste";   // Start: das neueste Set
+    if (!["beste", "pruefen"].includes(W.modus) && !W.sets.some(s => s.datum === W.modus)) W.modus = W.sets.length ? W.sets[0].datum : "beste";   // Start: das neueste Set
   } catch (e) { W.fehler = e.message; W.laedt = false; return wZeichnen(); }
   await wLaden();
 }
@@ -658,66 +664,95 @@ async function wLaden() {
   try {
     await dbImMotor();
     const basis = {namen: c.karten.map(k => k.name), format: c.format, ohne: [...W.nein].slice(-1500)};
-    const r = W.modus === "beste" ? await rufe("vorschlaege", {...basis, anzahl: 300})
-      : await rufe("set_karten", {...basis, datum: W.modus});
-    if (W.cube !== c) return;
-    W.karten = r.karten; W.punkte = r.cube;
+    if (pruefen()) {
+      const r = await rufe("pruefliste", {namen: basis.namen, format: c.format});
+      if (W.cube !== c) return;
+      W.karten = r.neue; W.zurueck = r.zurueck; W.kiste = r.kiste;
+      const p = await rufe("vorschlaege", {...basis, anzahl: 1});         // Punkte der Cube-Karten (schon zwischengespeichert, geht schnell)
+      W.punkte = p.cube;
+    } else {
+      const r = W.modus === "beste" ? await rufe("vorschlaege", {...basis, anzahl: 300})
+        : await rufe("set_karten", {...basis, datum: W.modus});
+      if (W.cube !== c) return;
+      W.karten = r.karten; W.punkte = r.cube;
+    }
   } catch (e) { W.fehler = e.message; }
   W.laedt = false; W.rausWahl = 0; wZeichnen();
 }
 // Karten im Stapel: noch nicht entschieden und passend zum Farbfilter
 function wStapel() {
-  const drin = new Set([...W.rein.map(p => p.k.key), ...W.cube.karten.map(k => k.key)]);
-  return W.karten.filter(k => !W.nein.has(k.name) && !drin.has(k.key) && (!W.farbe || k.fach === W.farbe));
+  const imCube = new Set(W.cube.karten.map(k => k.key)), farbe = k => !W.farbe || k.fach === W.farbe;
+  if (pruefen()) {
+    const raus = new Set(W.weg.map(p => p.k.key));
+    return W.karten.filter(k => imCube.has(k.key) && !raus.has(k.key) && !W.bleibt.has(k.name) && farbe(k));
+  }
+  const drin = new Set([...W.rein.map(p => p.k.key), ...imCube]);
+  return W.karten.filter(k => !W.nein.has(k.name) && !drin.has(k.key) && farbe(k));
 }
-// Wer für eine Karte rausgeht: die schwächsten Cube-Karten derselben Farbe, die noch nicht vergeben sind
+// Wer für eine neue Karte rausgeht: die schwächsten Cube-Karten derselben Farbe, die noch nicht vergeben sind
 function wRausListe(fach) {
-  const vergeben = new Set(W.rein.map(p => p.raus && p.raus.id));
-  return W.cube.karten.filter(k => k.fach === fach && !vergeben.has(k.id))
+  const vergeben = new Set([...W.rein.map(p => p.raus && p.raus.id), ...W.weg.map(p => p.k.key)]);
+  return W.cube.karten.filter(k => k.fach === fach && !vergeben.has(k.id) && !vergeben.has(k.key))
     .sort((a, b) => (W.punkte[a.key] ?? 0) - (W.punkte[b.key] ?? 0)).slice(0, 6);
 }
+// Was für eine rausgeworfene Karte zurückkommt: die stärksten Karten derselben Farbe aus deiner Kiste
+function wZurueckListe(fach) {
+  const vergeben = new Set(W.weg.map(p => p.zurueck && p.zurueck.key)), imCube = new Set(W.cube.karten.map(k => k.key));
+  return W.zurueck.filter(k => k.fach === fach && !vergeben.has(k.key) && !imCube.has(k.key)).slice(0, 6);
+}
 function wDaten(k) {
-  const teile = [W.modus === "beste" ? k.jahr : SELTEN[k.seltenheit] || "", k.vorbild ? `in ${k.vorbild} % der ${W.cube.format === "commander" ? "Commander" : "Vintage"}-Cubes` : "",
+  const teile = [W.modus === "beste" || pruefen() ? k.jahr : SELTEN[k.seltenheit] || "", k.vorbild ? `in ${k.vorbild} % der ${W.cube.format === "commander" ? "Commander" : "Vintage"}-Cubes` : "",
     k.turnier ? `Turniere ${k.turnier} %` : "", k.elo ? `Elo ${k.elo}` : ""].filter(Boolean);
-  return esc(teile.join(" · ")) + (k.gedruckt ? ` <em class="w-marke">schon gedruckt</em>` : "");
+  return esc(teile.join(" · ")) + (k.gedruckt ? ` <em class="w-marke">${pruefen() ? "liegt in einer anderen Kiste" : "schon gedruckt"}</em>` : "");
 }
 function wKarte(k, klasse) {
   return `<div class="w-karte ${klasse}" data-key="${esc(k.key)}">
     <span class="ersatz"><b>${esc(vorne(k.name))}</b><small>${esc(k.mana || "")}</small><small>${esc(k.typ || "")}</small><small>${esc(k.text || "")}</small></span>
     ${k.bild ? `<img src="${esc(k.bild)}" alt="${esc(k.name)}" draggable="false" onerror="this.remove()">` : ""}
-    <i class="w-stempel ja">Rein</i><i class="w-stempel nein">Nein</i></div>`;
+    <i class="w-stempel ja">${pruefen() ? "Bleibt" : "Rein"}</i><i class="w-stempel nein">${pruefen() ? "Raus" : "Nein"}</i></div>`;
 }
+const wAnzahl = () => W.rein.length + W.weg.length;
 function wZeichnen() {
   if (S.ansicht !== "wahl") return;
   const c = W.cube, stapel = wStapel();
-  $("#w_rein").textContent = W.rein.length;
+  $("#w_rein").textContent = wAnzahl();
   $("#w_ziel").textContent = `für ${c.name}`;
-  $("#w_zahl").textContent = W.laedt || W.fehler ? "" : stapel.length ? `${stapel.length} Karten übrig` : "";
+  $("#w_zahl").textContent = W.laedt || W.fehler || !stapel.length ? "" : pruefen() ? `${stapel.length} neue Karten zu prüfen – die schwächsten zuerst` : `${stapel.length} Karten übrig`;
   const leiste = $("#w_filter .w-sets"), links = leiste ? leiste.scrollLeft : null;
-  $("#w_filter").innerHTML = `<div class="w-sets">${W.sets.map(s => `<button type="button" data-modus="${esc(s.datum)}" aria-pressed="${W.modus === s.datum}"><b>${esc(setName(s))}</b><small>${esc(setMonat(s.datum))}</small></button>`).join("")}
+  $("#w_filter").innerHTML = `<div class="w-sets">
+      <button type="button" class="w-pruefen" data-modus="pruefen" aria-pressed="${pruefen()}"><b>Deine Neuen</b><small>prüfen</small></button>
+      ${W.sets.map(s => `<button type="button" data-modus="${esc(s.datum)}" aria-pressed="${W.modus === s.datum}"><b>${esc(setName(s))}</b><small>${esc(setMonat(s.datum))}</small></button>`).join("")}
       <button type="button" data-modus="beste" aria-pressed="${W.modus === "beste"}"><b>Beste</b><small>aus allen Sets</small></button></div>
     <div class="w-farben">${W_FARBEN.map(([f, farbe]) => `<button type="button" data-farbe="${f}" aria-pressed="${W.farbe === f}" aria-label="${f}" style="--f:${farbe}"><i></i></button>`).join("")}</div>`;
   const buehne = $("#w_buehne"), info = $("#w_info");
   $("#w_ja").disabled = $("#w_nein").disabled = W.laedt || !stapel.length;
+  $("#w_ja").setAttribute("aria-label", pruefen() ? "Bleibt im Cube" : "In den Cube");
+  $("#w_nein").setAttribute("aria-label", pruefen() ? "Fliegt raus" : "Nicht nehmen");
   $("#w_undo").disabled = !W.verlauf.length;
   const neu = $("#w_filter .w-sets");
   if (links !== null) neu.scrollLeft = links;
   else { const an = neu.querySelector('[aria-pressed="true"]'); if (an) neu.scrollLeft = Math.max(0, an.offsetLeft - 16); }
-  if (W.laedt) { buehne.innerHTML = `<div class="lade"><i></i><span>${W.sets.length ? "Hole die Karten …" : "Suche die neuesten Sets …"}</span></div>`; info.innerHTML = ""; return; }
+  if (W.laedt) { buehne.innerHTML = `<div class="lade"><i></i><span>${pruefen() ? "Vergleiche mit deiner Kiste …" : W.sets.length ? "Hole die Karten …" : "Suche die neuesten Sets …"}</span></div>`; info.innerHTML = ""; return; }
   if (W.fehler) { buehne.innerHTML = `<p class="fehler-text">${esc(W.fehler)}</p>`; info.innerHTML = ""; return; }
+  if (pruefen() && !W.kiste) {
+    buehne.innerHTML = `<div class="w-leer"><b>Keine Kiste gefunden</b><span>Dieser Cube stammt nicht aus einer deiner gedruckten Kisten. Prüfen geht nur bei Cubes wie dem Vintage Chaos Clash.</span></div>`;
+    info.innerHTML = ""; return;
+  }
   if (!stapel.length) {
-    buehne.innerHTML = `<div class="w-leer"><b>${W.modus === "beste" ? "Keine Karten mehr" : "Set durchgewischt"}</b><span>${W.farbe ? "Nimm den Farbfilter raus, such dir oben ein anderes Set aus oder schau dir deine Auswahl an." : "Such dir oben ein anderes Set aus oder schau dir deine Auswahl an."}</span></div>`;
+    buehne.innerHTML = pruefen()
+      ? `<div class="w-leer"><b>Alles geprüft</b><span>Oben rechts siehst du, was rausfliegt. Danach kannst du in den Sets neue Karten für die freien Plätze wischen.</span></div>`
+      : `<div class="w-leer"><b>${W.modus === "beste" ? "Keine Karten mehr" : "Set durchgewischt"}</b><span>${W.farbe ? "Nimm den Farbfilter raus, such dir oben ein anderes Set aus oder schau dir deine Auswahl an." : "Such dir oben ein anderes Set aus oder schau dir deine Auswahl an."}</span></div>`;
     info.innerHTML = ""; return;
   }
   const k = stapel[0], weiter = stapel[1];
   buehne.innerHTML = `<div class="w-stapel">${weiter ? wKarte(weiter, "hinten") : ""}${wKarte(k, "oben")}</div>`;
   for (const n of stapel.slice(1, 4)) if (n.bild) { const i = new Image(); i.src = n.bild; }      // die nächsten Bilder vorladen
-  const raus = wRausListe(k.fach), r = raus[W.rausWahl % Math.max(1, raus.length)];
+  const liste = pruefen() ? wZurueckListe(k.fach) : wRausListe(k.fach), r = liste[W.rausWahl % Math.max(1, liste.length)];
   info.innerHTML = `<p class="w-daten">${wDaten(k)}</p>
-    ${r ? `<button type="button" class="w-raus" id="w_raus"><span>Dafür raus</span><b>${esc(vorne(r.name))}</b>${raus.length > 1 ? `<small>ändern</small>` : ""}</button>`
-      : `<p class="klein-text">Kommt zusätzlich in den Cube.</p>`}`;
+    ${r ? `<button type="button" class="w-raus ${pruefen() ? "zurueck" : ""}" id="w_raus"><span>${pruefen() ? "Wenn raus, kommt zurück" : "Dafür raus"}</span><b>${esc(vorne(r.name))}</b>${liste.length > 1 ? `<small>ändern</small>` : ""}</button>`
+      : `<p class="klein-text">${pruefen() ? "Fliegt sie raus, wird der Cube eine Karte kleiner." : "Kommt zusätzlich in den Cube."}</p>`}`;
   const rb = $("#w_raus");
-  if (rb) rb.onclick = () => { W.rausWahl = (W.rausWahl + 1) % raus.length; wZeichnen(); };
+  if (rb) rb.onclick = () => { W.rausWahl = (W.rausWahl + 1) % liste.length; wZeichnen(); };
   wischbar(buehne.querySelector(".w-karte.oben"), k);
 }
 function wischbar(el, k) {
@@ -757,21 +792,32 @@ async function wEntscheide(ja, el, dy = 0) {
     el.style.transform = `translate(${ja ? 130 : -130}vw, ${dy * 0.35}px) rotate(${ja ? 28 : -28}deg)`;
     await pause(260);
   }
-  if (ja) {
+  const vorher = wAnzahl();
+  if (pruefen()) {
+    if (ja) { W.bleibt.add(k.name); W.verlauf.push({art: "bleibt", name: k.name}); }
+    else {
+      const z = wZurueckListe(k.fach);
+      W.weg.push({k, zurueck: z.length ? z[W.rausWahl % z.length] : null});
+      W.verlauf.push({art: "weg"});
+    }
+  } else if (ja) {
     const raus = wRausListe(k.fach);
     W.rein.push({k, raus: raus.length ? raus[W.rausWahl % raus.length] : null});
-    W.verlauf.push({ja: true});
+    W.verlauf.push({art: "rein"});
   } else {
     W.nein.add(k.name);
-    W.verlauf.push({ja: false, name: k.name});
+    W.verlauf.push({art: "nein", name: k.name});
   }
   W.rausWahl = 0; wBusy = false;
   wZeichnen(); wSichern();
-  if (ja && W.rein.length === 1) hinweis("Rein! Oben rechts siehst du deine Auswahl.");
+  if (!vorher && wAnzahl() === 1) hinweis(pruefen() ? "Raus! Oben rechts siehst du deine Änderungen." : "Rein! Oben rechts siehst du deine Auswahl.");
 }
 function wRueckgaengig() {
   const v = W.verlauf.pop(); if (!v) return;
-  if (v.ja) W.rein.pop(); else W.nein.delete(v.name);
+  if (v.art === "rein") W.rein.pop();
+  else if (v.art === "nein") W.nein.delete(v.name);
+  else if (v.art === "weg") W.weg.pop();
+  else if (v.art === "bleibt") W.bleibt.delete(v.name);
   W.rausWahl = 0; wZeichnen(); wSichern();
 }
 $("#w_ja").onclick = () => wEntscheide(true);
@@ -793,46 +839,59 @@ addEventListener("keydown", ev => {
 $("#w_fertig").onclick = wAuswahl;
 function wAuswahl() {
   const c = W.cube; if (!c) return;
-  const box = blatt(`<h2>Deine Auswahl</h2>
-    ${W.rein.length ? `<p class="klein-text">${W.rein.length} ${W.rein.length === 1 ? "Karte kommt" : "Karten kommen"} in „${esc(c.name)}“. Die Kartenzahl bleibt gleich.</p>
-      <div class="w-liste">${W.rein.map((p, i) => `<div class="w-paar"><span><b class="plus">+ ${esc(vorne(p.k.name))}</b>${p.raus ? `<small class="minus">− ${esc(vorne(p.raus.name))}</small>` : `<small>zusätzlich</small>`}</span>
-        <button type="button" class="weg" data-weg="${i}" aria-label="${esc(vorne(p.k.name))} wieder rausnehmen">${ICON.weg}</button></div>`).join("")}</div>
-      <button type="button" class="gross" id="w_ueber">In den Cube übernehmen</button>`
-      : `<p class="klein-text">Noch keine Karte ausgesucht. Wisch eine Karte nach rechts oder tippe auf den Haken.</p>`}
-    ${W.nein.size ? `<button type="button" class="quelle" id="w_nein_zurueck">${ICON.weg}<span><b>${W.nein.size} abgelehnte wieder zeigen</b><small>sie kommen zurück in den Stapel</small></span></button>` : ""}`);
-  box.querySelectorAll("[data-weg]").forEach(b => b.onclick = () => {
-    W.rein.splice(+b.dataset.weg, 1); W.verlauf = W.verlauf.filter(v => !v.ja); wSichern(); wZeichnen(); wAuswahl();
+  const paar = (plus, minus, i, art, klein = "") => `<div class="w-paar"><span><b class="plus">+ ${esc(vorne(plus))}</b><small class="minus">− ${esc(vorne(minus))}${klein}</small></span>
+    <button type="button" class="weg" data-${art}="${i}" aria-label="Rückgängig">${ICON.weg}</button></div>`;
+  const box = blatt(`<h2>Deine Änderungen</h2>
+    ${wAnzahl() ? `<p class="klein-text">Für „${esc(c.name)}“. Die Kartenzahl bleibt gleich.</p>` : `<p class="klein-text">Noch nichts geändert. Wisch in einem Set eine Karte nach rechts, oder prüf unter „Deine Neuen“, was rausfliegen soll.</p>`}
+    ${W.weg.length ? `<p class="abschnitt">Fliegen raus · ${W.weg.length}</p><div class="w-liste">${W.weg.map((p, i) => `<div class="w-paar">
+        <span><b class="minus-gross">− ${esc(vorne(p.k.name))}</b><small class="zurueck-text">${p.zurueck ? `↩ ${esc(vorne(p.zurueck.name))} kommt aus deiner Kiste zurück` : "ohne Ersatz"}</small></span>
+        <button type="button" class="weg" data-wegw="${i}" aria-label="Rückgängig">${ICON.weg}</button></div>`).join("")}</div>` : ""}
+    ${W.rein.length ? `<p class="abschnitt">Kommen rein · ${W.rein.length}</p><div class="w-liste">${W.rein.map((p, i) => p.raus ? paar(p.k.name, p.raus.name, i, "reinw")
+        : `<div class="w-paar"><span><b class="plus">+ ${esc(vorne(p.k.name))}</b><small>zusätzlich</small></span><button type="button" class="weg" data-reinw="${i}" aria-label="Rückgängig">${ICON.weg}</button></div>`).join("")}</div>` : ""}
+    ${wAnzahl() ? `<button type="button" class="gross" id="w_ueber">In den Cube übernehmen</button>` : ""}
+    ${W.nein.size ? `<button type="button" class="quelle" id="w_nein_zurueck">${ICON.weg}<span><b>${W.nein.size} abgelehnte wieder zeigen</b><small>sie kommen zurück in die Sets</small></span></button>` : ""}
+    ${W.bleibt.size ? `<button type="button" class="quelle" id="w_bleibt_zurueck">${ICON.ok}<span><b>${W.bleibt.size} geprüfte nochmal prüfen</b><small>sie kommen zurück unter „Deine Neuen“</small></span></button>` : ""}`);
+  box.querySelectorAll("[data-reinw]").forEach(b => b.onclick = () => {
+    W.rein.splice(+b.dataset.reinw, 1); W.verlauf = W.verlauf.filter(v => v.art !== "rein"); wSichern(); wZeichnen(); wAuswahl();
+  });
+  box.querySelectorAll("[data-wegw]").forEach(b => b.onclick = () => {
+    W.weg.splice(+b.dataset.wegw, 1); W.verlauf = W.verlauf.filter(v => v.art !== "weg"); wSichern(); wZeichnen(); wAuswahl();
   });
   const u = box.querySelector("#w_ueber"); if (u) u.onclick = wUebernehmen;
   const nz = box.querySelector("#w_nein_zurueck");
-  if (nz) nz.onclick = () => { W.nein.clear(); W.verlauf = W.verlauf.filter(v => v.ja); blattZu(); wSichern(); wLaden(); };
+  if (nz) nz.onclick = () => { W.nein.clear(); W.verlauf = W.verlauf.filter(v => v.art !== "nein"); blattZu(); wSichern(); if (!pruefen()) wLaden(); };
+  const bz = box.querySelector("#w_bleibt_zurueck");
+  if (bz) bz.onclick = () => { W.bleibt.clear(); W.verlauf = W.verlauf.filter(v => v.art !== "bleibt"); blattZu(); wSichern(); wZeichnen(); };
 }
 async function wUebernehmen() {
-  const c = W.cube; if (!c || !W.rein.length) return;
+  const c = W.cube; if (!c || !wAnzahl()) return;
   neuerLauf(c.id); S.laedt.delete(c.id);                  // laufendes Bilder-Laden stoppen, sonst schreibt es den alten Cube zurück
-  const raus = new Set(W.rein.map(p => p.raus && p.raus.id).filter(Boolean));
   const felder = ["punkte", "jahr", "elo", "turnier", "gedruckt"];
+  const sauber = k => { const x = {...k}; for (const f of felder) delete x[f]; return x; };
   const werte = Object.values(W.punkte).filter(v => v > -50).sort((a, b) => a - b), mitte = werte.length ? werte[werte.length >> 1] : 0;
   for (const p of W.rein) W.punkte[p.k.key] = p.k.punkte ?? mitte;   // neue Karten gelten nicht als schwach, wenn du weiter wischst
-  const neu = W.rein.map(p => { const k = {...p.k}; for (const f of felder) delete k[f]; return k; });
-  c.karten = c.karten.filter(k => !raus.has(k.id)).concat(neu);
+  for (const p of W.weg) if (p.zurueck) W.punkte[p.zurueck.key] = p.zurueck.punkte ?? mitte;
+  const rausIds = new Set(W.rein.map(p => p.raus && p.raus.id).filter(Boolean));
+  const wegKeys = new Set(W.weg.map(p => p.k.key));
+  c.karten = c.karten.filter(k => !rausIds.has(k.id) && !wegKeys.has(k.key))
+    .concat(W.weg.filter(p => p.zurueck).map(p => sauber(p.zurueck)), W.rein.map(p => sauber(p.k)));
   c.karten.forEach((k, i) => { k.id = "k" + i; });
   const jetzt = Date.now();
-  c.getauscht = [...(c.getauscht || []), ...W.rein.map(p => ({rein: p.k.name, raus: p.raus ? p.raus.name : null, zeit: jetzt}))];
-  c.druck = [...new Set([...(c.druck || []), ...W.rein.filter(p => !p.k.gedruckt).map(p => p.k.name)])];
+  c.getauscht = [...(c.getauscht || []),
+    ...W.weg.map(p => ({rein: p.zurueck ? p.zurueck.name : null, raus: p.k.name, zeit: jetzt, geprueft: true})),
+    ...W.rein.map(p => ({rein: p.k.name, raus: p.raus ? p.raus.name : null, zeit: jetzt}))];
   c.bilder = {da: 0, gesamt: 0};
-  const anzahl = W.rein.length;
+  const n = wAnzahl();
   await lege("cubes", c);
-  W.rein = []; W.verlauf = []; await wSichern();
+  W.rein = []; W.weg = []; W.verlauf = []; await wSichern();
   blattZu();
   await ladeAlles();
   const frisch = S.cubes.find(x => x.id === c.id);
   W.cube = frisch || c;
-  wZeichnen();
-  druckBlatt(W.cube, `${anzahl} ${anzahl === 1 ? "Karte ist" : "Karten sind"} jetzt im Cube.`);
+  if (pruefen()) await wLaden(); else wZeichnen();
+  druckBlatt(W.cube, `${n} ${n === 1 ? "Änderung ist" : "Änderungen sind"} jetzt im Cube.`);
   if (frisch) bilderLaden(frisch);
 }
-// Druckliste für proxxied: eine Karte pro Zeile („1 Name“)
 // Druck- und Sortierliste: verglichen mit deinen gedruckten Kisten (Vorrat vom PC) – was neu gedruckt werden muss,
 // was in einer anderen Kiste liegt und was aus der Kiste raus kann. Ganz gleich, ob die Karten per Wischen oder von Claude kamen.
 async function druckBlatt(c, oben = "") {
