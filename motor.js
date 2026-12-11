@@ -52,6 +52,10 @@ def aufruf(op, roh):
         if not BESTAND:
             raise ValueError("Erst alle Karten laden.")
         return json.dumps(BESTAND.set_karten(d["namen"], d["format"], d["datum"], d.get("ohne") or []), ensure_ascii=False)
+    if op == "druckliste":
+        if not BESTAND:
+            raise ValueError("Erst alle Karten laden.")
+        return json.dumps(BESTAND.druckliste(d["namen"], d.get("schon") or [], d.get("weg") or []), ensure_ascii=False)
     if op == "aus_scryfall":
         return json.dumps(handy.aus_scryfall(d["karten"], d["format"], d.get("bekannt")), ensure_ascii=False)
     if op == "neu":

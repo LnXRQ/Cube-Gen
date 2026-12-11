@@ -208,12 +208,10 @@ function cubeMenue(c) {
   const b = c.bilder || {};
   const box = blatt(`<h2>${esc(c.name)}</h2>
     <p class="klein-text">${c.format === "commander" ? "Commander" : "Vintage"} · ${c.karten.length} Karten · Bilder ${b.da || 0} von ${b.gesamt || "?"}${c.quelle ? ` · ${esc(c.quelle)}` : ""}</p>
-    <button type="button" class="quelle" id="m_wahl">${ICON.wischen}<span><b>Karten wischen</b><small>die neuesten Sets durchwischen: rechts kommt in den Cube, links nicht</small></span></button>
-    ${(c.druck || []).length ? `<button type="button" class="quelle" id="m_druck">${ICON.datei}<span><b>Druckliste · ${c.druck.length} ${c.druck.length === 1 ? "Karte" : "Karten"}</b><small>für proxxied kopieren</small></span></button>` : ""}
+    <button type="button" class="quelle" id="m_druck">${ICON.datei}<span><b>Druck- und Sortierliste</b><small>was du drucken musst und was aus der Kiste rausgeht</small></span></button>
     <button type="button" class="quelle" id="m_bilder">${ICON.laden}<span><b>${S.laedt.has(c.id) ? "Laden neu starten" : "Bilder laden"}</b><small>${S.laedt.has(c.id) ? "falls es hängt – fertige Bilder bleiben" : "im WLAN, danach offline"}</small></span></button>
     <button type="button" class="quelle" id="m_weg">${ICON.weg}<span><b>Vom iPhone löschen</b><small>deine Drafts bleiben</small></span></button>`);
-  box.querySelector("#m_wahl").onclick = () => { blattZu(); oeffneWahl(c); };
-  const dr = box.querySelector("#m_druck"); if (dr) dr.onclick = () => druckBlatt(c);
+  box.querySelector("#m_druck").onclick = () => druckBlatt(c);
   box.querySelector("#m_bilder").onclick = () => { blattZu(); bilderLaden(c); };
   let sicher = false;
   box.querySelector("#m_weg").onclick = async ev => {
@@ -835,22 +833,51 @@ async function wUebernehmen() {
   if (frisch) bilderLaden(frisch);
 }
 // Druckliste für proxxied: eine Karte pro Zeile („1 Name“)
-function druckBlatt(c, oben = "") {
-  const namen = c.druck || [], text = namen.map(n => "1 " + n).join("\n");
-  const box = blatt(`<h2>Druckliste</h2>
+// Druck- und Sortierliste: verglichen mit deinen gedruckten Kisten (Vorrat vom PC) – was neu gedruckt werden muss,
+// was in einer anderen Kiste liegt und was aus der Kiste raus kann. Ganz gleich, ob die Karten per Wischen oder von Claude kamen.
+async function druckBlatt(c, oben = "") {
+  if (!S.db) { hinweis("Dafür braucht die App alle Karten vom PC.", 4000); return dbMenue(); }
+  let box = blatt(`<h2>Druck- und Sortierliste</h2><div class="lade"><i></i><span>Vergleiche mit deinen Kisten …</span></div>`);
+  const erl = c.erledigt || {gedruckt: [], raus: []};
+  let r;
+  try {
+    await dbImMotor();
+    r = await rufe("druckliste", {namen: c.karten.map(k => k.name), schon: erl.gedruckt || [], weg: erl.raus || []});
+  } catch (e) { box.innerHTML = `<h2>Druck- und Sortierliste</h2><p class="fehler-text">${esc(e.message)}</p>`; return; }
+  let mit = false;                                       // Karten aus anderen Kisten mitdrucken?
+  const liste = () => [...r.drucken, ...(mit ? r.andere.map(a => a.name) : [])];
+  const text = () => liste().map(n => "1 " + n).join("\n");
+  const zeilen = l => `<ul class="d-liste">${l.join("")}</ul>`;
+  const kiste = r.kiste ? `„${esc(r.kiste)}“` : "deinen Kisten";
+  box = blatt(`<h2>Druck- und Sortierliste</h2>
     ${oben ? `<p class="klein-text">${esc(oben)}</p>` : ""}
-    ${namen.length ? `<p class="klein-text">${namen.length} neue ${namen.length === 1 ? "Karte" : "Karten"} zum Drucken. Karten, die du schon gedruckt hast, stehen nicht drauf.</p>
-      <textarea class="w-druck" readonly rows="${Math.min(10, namen.length + 1)}">${esc(text)}</textarea>
-      <button type="button" class="gross" id="d_kopieren">Kopieren</button>
-      <button type="button" class="quelle" id="d_erledigt">${ICON.ok}<span><b>Ist gedruckt</b><small>leert die Liste</small></span></button>`
-      : `<p class="klein-text">Nichts zu drucken – alle neuen Karten hast du schon.</p>`}`);
+    <p class="klein-text">Verglichen mit ${kiste}, so wie ${r.kiste ? "sie" : "sie"} am PC eingetragen ${r.kiste ? "ist" : "sind"}.</p>
+    <p class="abschnitt">Neu drucken · <span id="d_zahl">${liste().length}</span></p>
+    ${r.drucken.length || r.andere.length ? `<textarea class="w-druck" id="d_text" readonly rows="${Math.min(9, liste().length + 1)}">${esc(text())}</textarea>
+      ${r.andere.length ? `<label class="d-schalter"><input type="checkbox" id="d_mit"><span>Auch die ${r.andere.length} aus anderen Kisten mitdrucken</span></label>` : ""}
+      <button type="button" class="gross" id="d_kopieren">Kopieren</button>`
+      : `<p class="klein-text">Nichts zu drucken – alle Karten liegen schon in ${kiste}.</p>`}
+    ${r.andere.length ? `<p class="abschnitt">Liegen in einer anderen Kiste · ${r.andere.length}</p>
+      ${zeilen(r.andere.map(a => `<li>${esc(vorne(a.name))}<small>${esc(a.kisten.join(", "))}</small></li>`))}` : ""}
+    ${r.raus.length ? `<p class="abschnitt">Aus ${kiste} rausnehmen · ${r.raus.length}</p>
+      ${zeilen(r.raus.map(n => `<li>${esc(vorne(n))}</li>`))}` : ""}
+    ${liste().length || r.raus.length ? `<button type="button" class="quelle" id="d_erledigt">${ICON.ok}<span><b>Alles erledigt</b><small>gedruckt und umsortiert – die Listen werden leer</small></span></button>` : ""}`);
+  const t = box.querySelector("#d_text");
+  const mitBox = box.querySelector("#d_mit");
+  if (mitBox) mitBox.onchange = () => { mit = mitBox.checked; t.value = text(); t.rows = Math.min(9, liste().length + 1); box.querySelector("#d_zahl").textContent = liste().length; };
   const kop = box.querySelector("#d_kopieren");
   if (kop) kop.onclick = async () => {
-    try { await navigator.clipboard.writeText(text); hinweis("Kopiert – jetzt in proxxied einfügen."); }
-    catch (e) { const t = box.querySelector("textarea"); t.focus(); t.select(); hinweis("Markiert – jetzt kopieren."); }
+    try { await navigator.clipboard.writeText(text()); hinweis("Kopiert – jetzt in proxxied einfügen."); }
+    catch (e) { t.focus(); t.select(); hinweis("Markiert – jetzt kopieren."); }
   };
-  const erl = box.querySelector("#d_erledigt");
-  if (erl) erl.onclick = async () => { c.druck = []; await lege("cubes", c); blattZu(); await ladeAlles(); if (S.ansicht === "start") zeichneStart(); hinweis("Druckliste geleert."); };
+  const fertig = box.querySelector("#d_erledigt");
+  if (fertig) fertig.onclick = async () => {
+    if (!fertig.dataset.sicher) { fertig.dataset.sicher = "1"; fertig.querySelector("b").textContent = "Wirklich? Nochmal tippen"; return; }
+    c.erledigt = {gedruckt: [...new Set([...(erl.gedruckt || []), ...liste()])], raus: [...new Set([...(erl.raus || []), ...r.raus])]};
+    c.druck = [];
+    await lege("cubes", c); blattZu(); await ladeAlles(); if (S.ansicht === "start") zeichneStart();
+    hinweis("Abgehakt.");
+  };
 }
 
 // ================================================================ Draft starten: der Tisch
