@@ -141,17 +141,20 @@ function zeichneStart() {
       <span class="cube-status ${komplett ? "ok" : ""}" title="${komplett ? "offline bereit" : "Bilder fehlen noch"}">${S.laedt.has(c.id) ? "" : komplett ? ICON.ok : ICON.laden}</span>
       <button type="button" class="cube-mehr" data-menue="${esc(c.id)}" aria-label="Mehr zu ${esc(c.name)}">${ICON.mehr}</button></div>`;
   }).join("") : `<p class="klein-text">Noch kein Cube auf dem iPhone – bau einen oder lade einen.</p>`;
-  const offen = S.drafts.slice(0, 8);
-  $("#laufend").innerHTML = offen.length ? `<p class="abschnitt">Deine Drafts</p><div class="drafts">${offen.map(d => `
+  // Frühere Drafts als Liste zum Aufklappen, damit sie die Cubes nicht verdrängen
+  const offen = S.drafts.slice(0, 30), auf = draftsAuf();
+  $("#laufend").innerHTML = offen.length ? `<button type="button" class="drafts-kopf" id="drafts_kopf" aria-expanded="${auf}">
+      <span>Deine Drafts</span><small>${S.drafts.length}</small><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+    ${auf ? `<div class="drafts">${offen.map(d => `
     <div class="draft-zeile" data-draft="${esc(d.id)}" role="button" tabindex="0">
       <span><b>${esc(d.name)}</b><small>${esc(d.stand || "")} · ${new Date(d.zeit).toLocaleDateString("de-DE", {day: "2-digit", month: "2-digit"})}</small></span>
       ${d.aktualisiert > (d.exportiert || 0) ? `<em>neu</em>` : ""}
-      <button type="button" class="weg" data-weg="${esc(d.id)}" aria-label="Draft löschen">${ICON.weg}</button></div>`).join("")}</div>` : "";
+      <button type="button" class="weg" data-weg="${esc(d.id)}" aria-label="Draft löschen">${ICON.weg}</button></div>`).join("")}</div>` : ""}` : "";
   const neu = S.drafts.filter(d => d.aktualisiert > (d.exportiert || 0)).length;
   $("#sync_zahl").hidden = !neu; $("#sync_zahl").textContent = neu;
   const c = S.cubes.find(x => x.id === S.wahl);
   // Nur solange die Kartendaten kommen, geht kein Draft. Fehlen nur Bilder, zeigt der Draft sie aus dem Netz.
-  $("#los").disabled = $("#aussuchen").disabled = !c || (S.laedt.get(c.id) || {}).art === "daten";
+  $("#los").disabled = !c || (S.laedt.get(c.id) || {}).art === "daten";
   zeichneDbChip();
   zeichneNetz();
 }
@@ -170,15 +173,26 @@ function zeichneNetz() {
 if ("serviceWorker" in navigator) navigator.serviceWorker.ready.then(() => { offlineBereit = true; zeichneNetz(); });
 addEventListener("online", zeichneNetz); addEventListener("offline", zeichneNetz);
 
-$("#aussuchen").onclick = () => { const c = S.cubes.find(x => x.id === S.wahl); if (c) oeffneWahl(c); };
+// Karten wischen: für den Cube, der gerade gewählt ist (orange umrandet)
+$("#cube_wischen").onclick = () => {
+  const c = S.cubes.find(x => x.id === S.wahl);
+  if (!c) return hinweis("Lade zuerst einen Cube – dann kannst du Karten für ihn wischen.", 4000);
+  if ((S.laedt.get(c.id) || {}).art === "daten") return hinweis("Der Cube lädt noch – gleich geht's.");
+  oeffneWahl(c);
+};
 $("#cubes").addEventListener("click", ev => {
   const m = ev.target.closest("[data-menue]");
   if (m) return cubeMenue(S.cubes.find(c => c.id === m.dataset.menue));
   const b = ev.target.closest("[data-cube]"); if (!b) return;
   S.wahl = b.dataset.cube; zeichneStart();
 });
+function draftsAuf() { try { return localStorage.getItem("drafts-auf") === "1"; } catch (e) { return false; } }
 let loeschenId = null;
 $("#laufend").addEventListener("click", async ev => {
+  if (ev.target.closest("#drafts_kopf")) {
+    try { localStorage.setItem("drafts-auf", draftsAuf() ? "0" : "1"); } catch (e) {}
+    return zeichneStart();
+  }
   const w = ev.target.closest("[data-weg]");
   if (w) {
     ev.stopPropagation();
@@ -194,7 +208,7 @@ function cubeMenue(c) {
   const b = c.bilder || {};
   const box = blatt(`<h2>${esc(c.name)}</h2>
     <p class="klein-text">${c.format === "commander" ? "Commander" : "Vintage"} · ${c.karten.length} Karten · Bilder ${b.da || 0} von ${b.gesamt || "?"}${c.quelle ? ` · ${esc(c.quelle)}` : ""}</p>
-    <button type="button" class="quelle" id="m_wahl">${ICON.wischen}<span><b>Karten aussuchen</b><small>die neuesten Sets durchwischen: rechts kommt in den Cube, links nicht</small></span></button>
+    <button type="button" class="quelle" id="m_wahl">${ICON.wischen}<span><b>Karten wischen</b><small>die neuesten Sets durchwischen: rechts kommt in den Cube, links nicht</small></span></button>
     ${(c.druck || []).length ? `<button type="button" class="quelle" id="m_druck">${ICON.datei}<span><b>Druckliste · ${c.druck.length} ${c.druck.length === 1 ? "Karte" : "Karten"}</b><small>für proxxied kopieren</small></span></button>` : ""}
     <button type="button" class="quelle" id="m_bilder">${ICON.laden}<span><b>${S.laedt.has(c.id) ? "Laden neu starten" : "Bilder laden"}</b><small>${S.laedt.has(c.id) ? "falls es hängt – fertige Bilder bleiben" : "im WLAN, danach offline"}</small></span></button>
     <button type="button" class="quelle" id="m_weg">${ICON.weg}<span><b>Vom iPhone löschen</b><small>deine Drafts bleiben</small></span></button>`);
@@ -679,7 +693,8 @@ function wZeichnen() {
   if (S.ansicht !== "wahl") return;
   const c = W.cube, stapel = wStapel();
   $("#w_rein").textContent = W.rein.length;
-  $("#w_zahl").textContent = W.laedt ? "" : `${stapel.length} übrig`;
+  $("#w_ziel").textContent = `für ${c.name}`;
+  $("#w_zahl").textContent = W.laedt || W.fehler ? "" : stapel.length ? `${stapel.length} Karten übrig` : "";
   const leiste = $("#w_filter .w-sets"), links = leiste ? leiste.scrollLeft : null;
   $("#w_filter").innerHTML = `<div class="w-sets">${W.sets.map(s => `<button type="button" data-modus="${esc(s.datum)}" aria-pressed="${W.modus === s.datum}"><b>${esc(setName(s))}</b><small>${esc(setMonat(s.datum))}</small></button>`).join("")}
       <button type="button" data-modus="beste" aria-pressed="${W.modus === "beste"}"><b>Beste</b><small>aus allen Sets</small></button></div>

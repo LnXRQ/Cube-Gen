@@ -56,6 +56,17 @@ svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-l
 .neu-cube svg{width:20px;height:20px}
 .zwei-knoepfe{display:flex;gap:10px;flex:none}
 .zwei-knoepfe .neu-cube{flex:1}
+.modi{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;flex:none}
+.modi .neu-cube{flex-direction:column;gap:6px;min-height:76px;padding:8px 4px;font-size:15px;line-height:1.15;text-align:center}
+.modi .neu-cube svg{width:24px;height:24px}
+#cube_wischen{border-style:solid;border-color:rgba(63,227,242,.55);background:rgba(63,227,242,.08)}
+.drafts-kopf{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;padding:0 14px;border-radius:12px;border:1px solid var(--eis-hauch);
+  background:rgba(3,12,17,.55);color:var(--asche);font-size:15px;font-weight:700;text-align:left}
+.drafts-kopf span{flex:1}
+.drafts-kopf small{min-width:26px;height:22px;padding:0 7px;border-radius:11px;display:grid;place-items:center;background:var(--eis-hauch);color:var(--text);font-size:13px}
+.drafts-kopf svg{width:20px;height:20px;transition:transform .2s}
+.drafts-kopf[aria-expanded="true"] svg{transform:rotate(180deg)}
+#laufend .drafts{margin-top:8px}
 #cube_bauen{border-style:solid;border-color:rgba(255,181,71,.6);color:var(--glut-hell);background:rgba(255,181,71,.08)}
 .db-chip{align-self:flex-start;display:inline-flex;align-items:center;gap:8px;min-height:34px;margin-top:-6px;padding:0 12px;border-radius:999px;
   border:1px solid var(--eis-hauch);background:rgba(3,12,17,.55);color:var(--asche);font-size:14px;flex:none}
@@ -149,6 +160,10 @@ svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-l
 /* ------------------------------------------------ Karten aussuchen (wischen) */
 #wahl{gap:10px}
 .w-filter{display:flex;flex-direction:column;gap:8px;flex:none;min-width:0}
+.w-titel{flex-direction:column;align-items:center;gap:0;min-width:0;flex:1}
+.w-titel b{font-size:20px}
+.w-titel .zaehler{font-size:13px;font-weight:500;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.w-zahl{margin:-4px 0 0;text-align:center;font-size:13px;color:var(--asche);min-height:16px;flex:none}
 .w-sets{display:flex;gap:6px;overflow-x:auto;padding:2px;margin:0 -2px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .w-sets::-webkit-scrollbar{display:none}
 .w-sets button{flex:none;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:1px;min-height:46px;max-width:190px;
