@@ -151,7 +151,7 @@ function zeichneStart() {
   $("#sync_zahl").hidden = !neu; $("#sync_zahl").textContent = neu;
   const c = S.cubes.find(x => x.id === S.wahl);
   // Nur solange die Kartendaten kommen, geht kein Draft. Fehlen nur Bilder, zeigt der Draft sie aus dem Netz.
-  $("#los").disabled = !c || (S.laedt.get(c.id) || {}).art === "daten";
+  $("#los").disabled = $("#aussuchen").disabled = !c || (S.laedt.get(c.id) || {}).art === "daten";
   zeichneDbChip();
   zeichneNetz();
 }
@@ -170,6 +170,7 @@ function zeichneNetz() {
 if ("serviceWorker" in navigator) navigator.serviceWorker.ready.then(() => { offlineBereit = true; zeichneNetz(); });
 addEventListener("online", zeichneNetz); addEventListener("offline", zeichneNetz);
 
+$("#aussuchen").onclick = () => { const c = S.cubes.find(x => x.id === S.wahl); if (c) oeffneWahl(c); };
 $("#cubes").addEventListener("click", ev => {
   const m = ev.target.closest("[data-menue]");
   if (m) return cubeMenue(S.cubes.find(c => c.id === m.dataset.menue));
