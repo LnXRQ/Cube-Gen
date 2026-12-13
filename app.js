@@ -946,7 +946,17 @@ async function druckBlatt(c, oben = "") {
 // ================================================================ Liste und Booster
 // Alle Karten nach Farben, so wie sie in der Kiste liegen, und wie viele Karten jeder Farbe in die Booster kommen.
 const FACH_NAME = [["W", "Weiß"], ["U", "Blau"], ["B", "Schwarz"], ["R", "Rot"], ["G", "Grün"], ["Multi", "Mehrfarbig"], ["Farblos", "Farblos"], ["Land", "Land"]];
-const fachVon = k => k.fach || (k.land ? "Land" : !k.farben ? "Farblos" : k.farben.length > 1 ? "Multi" : k.farben);
+// Commander sortiert nach Farbidentität (so zählt sie dort), Vintage nach der echten Kartenfarbe: Moxe, Talismane und
+// andere farblose Artefakte sind farblos, auch wenn sie farbiges Mana machen. Entscheidend sind die Farben in den Kosten
+// (Devoid-Karten wie Sowing Mycospawn bleiben so in ihrer Farbe).
+function fachVon(k, format) {
+  if (format === "commander" && k.fach) return k.fach;
+  if (k.land) return "Land";
+  const kosten = String(k.mana || "").split(" // ")[0];
+  let f = "WUBRG".split("").filter(x => new RegExp(`\\{[^}]*${x}[^}]*\\}`).test(kosten)).join("");
+  if (!f && !kosten) f = k.farben || "";               // ohne Kosten (z. B. Suspend): Farbe der Karte
+  return !f ? "Farblos" : f.length > 1 ? "Multi" : f;
+}
 
 // Verteilt die benötigten Karten anteilig auf die Farben (größter Rest zuerst), nie mehr als da sind.
 function boosterPlan(gruppen, spieler, runden, groesse) {
@@ -968,7 +978,7 @@ function boosterPlan(gruppen, spieler, runden, groesse) {
 
 function listeBlatt(c) {
   const gruppen = {};
-  for (const k of c.karten) (gruppen[fachVon(k)] = gruppen[fachVon(k)] || []).push(k);
+  for (const k of c.karten) { const f = fachVon(k, c.format); (gruppen[f] = gruppen[f] || []).push(k); }
   for (const l of Object.values(gruppen)) l.sort((a, b) => vorne(a.name).localeCompare(vorne(b.name), "de"));
   const farbe = Object.fromEntries(W_FARBEN);
   const runden = c.runden || 3, groesse = c.groesse || 15;
