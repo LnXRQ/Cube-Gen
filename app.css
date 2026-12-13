@@ -296,3 +296,10 @@ svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-l
 .l-tab tr[data-fach]{cursor:pointer}
 .l-tab tr[data-fach]:active td{background:rgba(63,227,242,.1)}
 .l-karten .abschnitt{scroll-margin-top:12px}
+.l-tab-rahmen{overflow-x:auto}
+.l-tab .l-mitte{text-align:center}
+.l-step{display:inline-flex;align-items:center;gap:6px}
+.l-step button{width:30px;height:30px;border-radius:50%;border:1px solid var(--eis-matt);background:rgba(63,227,242,.08);color:var(--eis);font-size:18px;line-height:1;padding:0}
+.l-step b{min-width:18px;text-align:center;font-size:17px}
+.l-tab td.l-fehlt,.l-tab td.l-fehlt b{color:var(--rot)}
+@media (max-width:400px){.l-tab th,.l-tab td{padding-left:7px;padding-right:7px}}

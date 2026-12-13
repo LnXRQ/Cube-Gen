@@ -958,22 +958,18 @@ function fachVon(k, format) {
   return !f ? "Farblos" : f.length > 1 ? "Multi" : f;
 }
 
-// Verteilt die benötigten Karten anteilig auf die Farben (größter Rest zuerst), nie mehr als da sind.
-function boosterPlan(gruppen, spieler, runden, groesse) {
-  const hat = FACH_NAME.map(([f]) => (gruppen[f] || []).length);
-  const summe = hat.reduce((a, b) => a + b, 0);
-  const booster = spieler * runden;
-  const brauch = Math.min(summe, booster * groesse);
-  const roh = hat.map(h => (summe ? brauch * h / summe : 0));
-  const n = roh.map(Math.floor);
-  let rest = brauch - n.reduce((a, b) => a + b, 0);
-  for (const [, i] of roh.map((r, i) => [r - Math.floor(r), i]).sort((a, b) => b[0] - a[0])) {
-    if (rest <= 0) break;
-    if (n[i] < hat[i]) { n[i]++; rest--; }
+// Feste Zahl je Farbe pro Booster. Vintage mit 15er-Boostern: 2 je Farbe, 1 mehrfarbig, 2 farblos, 2 Länder (reicht es nicht, anteilig). Sonst anteilig zur Kiste, auf ganze Karten gerundet.
+function standardProBooster(hat, booster, groesse, format) {
+  if (format !== "commander" && groesse === 15) {
+    const p = {W: 2, U: 2, B: 2, R: 2, G: 2, Multi: 1, Farblos: 2, Land: 2};
+    if (FACH_NAME.every(([f]) => p[f] * booster <= (hat[f] || 0))) return p;
   }
-  const spanne = x => (Math.floor(x / booster) === Math.ceil(x / booster) ? `${x / booster}` : `${Math.floor(x / booster)}–${Math.ceil(x / booster)}`);
-  return {booster, brauch, summe, pro: spanne(brauch),
-    zeilen: FACH_NAME.map(([f, name], i) => ({f, name, hat: hat[i], brauch: n[i], pro: spanne(n[i])}))};
+  const summe = FACH_NAME.reduce((a, [f]) => a + (hat[f] || 0), 0);
+  const roh = FACH_NAME.map(([f]) => (summe ? groesse * (hat[f] || 0) / summe : 0));
+  const n = roh.map(Math.floor);
+  let rest = groesse - n.reduce((a, b) => a + b, 0);
+  for (const [, i] of roh.map((r, i) => [r - Math.floor(r), i]).sort((a, b) => b[0] - a[0])) { if (rest <= 0) break; n[i]++; rest--; }
+  return Object.fromEntries(FACH_NAME.map(([f], i) => [f, n[i]]));
 }
 
 function listeBlatt(c) {
@@ -993,19 +989,31 @@ function listeBlatt(c) {
     <div id="l_karten" class="l-karten"></div>
     <button type="button" class="gross" id="l_kopieren">Liste kopieren</button>`);
   const planZiel = box.querySelector("#l_plan"), kartenZiel = box.querySelector("#l_karten");
+  const hat = Object.fromEntries(FACH_NAME.map(([f]) => [f, (gruppen[f] || []).length]));
+  const standard = () => standardProBooster(hat, (Math.min(12, Math.max(2, c.spieler || 8))) * runden, groesse, c.format);
+  let pro = c.booster_pro && FACH_NAME.every(([f]) => Number.isInteger(c.booster_pro[f])) ? {...c.booster_pro} : standard();
+  const proText = () => FACH_NAME.filter(([f]) => pro[f]).map(([f, name]) => `${pro[f]} ${name}`).join(", ");
   const zeichnePlan = () => {
-    const p = boosterPlan(gruppen, spieler, runden, groesse);
+    const booster = spieler * runden;
+    const zeilen = FACH_NAME.filter(([f]) => hat[f] || pro[f]).map(([f, name]) => ({f, name, pro: pro[f] || 0, brauch: (pro[f] || 0) * booster, hat: hat[f] || 0}));
+    const proSumme = zeilen.reduce((a, z) => a + z.pro, 0), brauch = proSumme * booster, alle = c.karten.length;
+    const fehlt = zeilen.filter(z => z.brauch > z.hat);
+    const std = standard(), istStandard = FACH_NAME.every(([f]) => (std[f] || 0) === (pro[f] || 0));
     box.querySelector("#l_spieler").textContent = `${spieler}`;
-    const erste = p.zeilen.find(z => z.brauch);
-    planZiel.innerHTML = `<p class="klein-text">${spieler} Spieler × ${runden} Booster × ${groesse} Karten = <b>${p.brauch}</b> Karten in ${p.booster} Boostern.${p.summe > p.brauch ? ` ${p.summe - p.brauch} bleiben in der Kiste.` : ""}</p>
-      <table class="l-tab"><thead><tr><th>Farbe</th><th>brauchst du</th><th>hast du</th><th>pro Booster</th></tr></thead><tbody>
-      ${p.zeilen.filter(z => z.hat).map(z => `<tr data-fach="${z.f}"><td><i class="l-punkt" style="background:${farbe[z.f]}"></i>${z.name}</td><td><b>${z.brauch}</b></td><td>${z.hat}</td><td>${z.pro}</td></tr>`).join("")}
-      <tr class="summe"><td>Gesamt</td><td>${p.brauch}</td><td>${p.summe}</td><td>${p.pro}</td></tr></tbody></table>
+    planZiel.innerHTML = `<p class="klein-text">${spieler} Spieler × ${runden} Booster = <b>${booster} Booster</b> à ${proSumme} Karten. Mit − und + stellst du ein, wie viele Karten jeder Farbe in einen Booster kommen.</p>
+      <div class="l-tab-rahmen"><table class="l-tab"><thead><tr><th>Farbe</th><th class="l-mitte">pro Booster</th><th>brauchst du</th><th>hast du</th></tr></thead><tbody>
+      ${zeilen.map(z => `<tr data-fach="${z.f}"><td><i class="l-punkt" style="background:${farbe[z.f]}"></i>${z.name}</td>
+        <td class="l-mitte"><span class="l-step"><button type="button" data-f="${z.f}" data-r="-1" aria-label="${z.name} weniger">−</button><b>${z.pro}</b><button type="button" data-f="${z.f}" data-r="1" aria-label="${z.name} mehr">+</button></span></td>
+        <td${z.brauch > z.hat ? ' class="l-fehlt"' : ""}><b>${z.brauch}</b></td><td>${z.hat}</td></tr>`).join("")}
+      <tr class="summe"><td>Gesamt</td><td class="l-mitte${proSumme !== groesse ? " l-fehlt" : ""}">${proSumme}</td><td>${brauch}</td><td>${alle}</td></tr></tbody></table></div>
+      ${proSumme !== groesse ? `<p class="fehler-text">Zusammen ${proSumme} statt ${groesse} Karten pro Booster.</p>` : ""}
+      ${fehlt.map(z => `<p class="fehler-text">${z.name}: dir fehlen ${z.brauch - z.hat} Karten.</p>`).join("")}
+      ${istStandard ? "" : `<button type="button" class="quelle" id="l_standard">${ICON.laden}<span><b>Zurück auf den Standard</b><small>${esc(FACH_NAME.filter(([f]) => std[f]).map(([f, name]) => `${std[f]} ${name}`).join(", "))}</small></span></button>`}
       <ol class="l-schritte">
-        <li>Leg ${p.booster} Stapel aus, am besten ${runden} Reihen à ${spieler}: eine Reihe pro Booster-Runde.</li>
-        <li>Misch jede Farbe für sich und zähl die Karten aus der Spalte „brauchst du“ ab. Der Rest bleibt in der Kiste.</li>
-        <li>Verteil reihum: ${erste ? `Von ${erste.name} kommt` : "Es kommt"} je eine Karte auf Stapel 1, 2, 3 …, nach Stapel ${p.booster} geht es wieder bei 1 los. Mit der nächsten Farbe machst du einfach beim nächsten Stapel weiter, in der Reihenfolge der Tabelle.</li>
-        <li>Am Ende hat jeder Stapel ${p.pro} Karten, und jede Farbe ist in jedem Booster ungefähr gleich oft drin.</li>
+        <li>Leg ${booster} Stapel aus, am besten ${runden} Reihen à ${spieler}: eine Reihe pro Booster-Runde.</li>
+        <li>Misch jede Farbe für sich.</li>
+        <li>Leg auf jeden Stapel genau ${esc(proText())}.</li>
+        <li>Dann hat jeder Booster ${proSumme} Karten.${alle > brauch ? ` ${alle - brauch} Karten bleiben in der Kiste.` : ""}</li>
       </ol>`;
   };
   const zeichneKarten = () => {
@@ -1016,10 +1024,11 @@ function listeBlatt(c) {
     }).join("");
   };
   const text = () => {
-    const p = boosterPlan(gruppen, spieler, runden, groesse);
+    const booster = spieler * runden, proSumme = FACH_NAME.reduce((a, [f]) => a + (pro[f] || 0), 0);
     const z = [`${c.name} · ${c.karten.length} Karten`, "",
-      `Booster: ${spieler} Spieler × ${runden} × ${groesse} = ${p.brauch} Karten in ${p.booster} Boostern`];
-    for (const r of p.zeilen) if (r.hat) z.push(`${r.name}: ${r.brauch} von ${r.hat} (${r.pro} pro Booster)`);
+      `Booster: ${spieler} Spieler × ${runden} = ${booster} Booster à ${proSumme} Karten`,
+      `Pro Booster: ${proText()}`];
+    for (const [f, name] of FACH_NAME) if (hat[f] || pro[f]) z.push(`${name}: ${(pro[f] || 0) * booster} von ${hat[f] || 0}`);
     for (const [f, name] of FACH_NAME) {
       const l = gruppen[f] || [];
       if (!l.length) continue;
@@ -1041,6 +1050,17 @@ function listeBlatt(c) {
   };
   // Tippen auf eine Farbe in der Tabelle springt zu ihren Karten
   planZiel.addEventListener("click", ev => {
+    const knopf = ev.target.closest("button[data-f]");
+    if (knopf) {
+      const f = knopf.dataset.f;
+      pro[f] = Math.max(0, Math.min(groesse, (pro[f] || 0) + Number(knopf.dataset.r)));
+      c.booster_pro = {...pro}; lege("cubes", c).catch(() => {});
+      return zeichnePlan();
+    }
+    if (ev.target.closest("#l_standard")) {
+      pro = standard(); delete c.booster_pro; lege("cubes", c).catch(() => {});
+      return zeichnePlan();
+    }
     const tr = ev.target.closest("tr[data-fach]");
     const ziel = tr && kartenZiel.querySelector(`[data-sprung="${tr.dataset.fach}"]`);
     if (ziel) ziel.scrollIntoView({behavior: "smooth", block: "start"});
