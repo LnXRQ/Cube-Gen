@@ -1005,8 +1005,7 @@ function listeBlatt(c) {
       ${zeilen.map(z => `<tr data-fach="${z.f}"><td><i class="l-punkt" style="background:${farbe[z.f]}"></i>${z.name}</td>
         <td class="l-mitte"><span class="l-step"><button type="button" data-f="${z.f}" data-r="-1" aria-label="${z.name} weniger">−</button><b>${z.pro}</b><button type="button" data-f="${z.f}" data-r="1" aria-label="${z.name} mehr">+</button></span></td>
         <td${z.brauch > z.hat ? ' class="l-fehlt"' : ""}><b>${z.brauch}</b></td><td>${z.hat}</td></tr>`).join("")}
-      <tr class="summe"><td>Gesamt</td><td class="l-mitte${proSumme !== groesse ? " l-fehlt" : ""}">${proSumme}</td><td>${brauch}</td><td>${alle}</td></tr></tbody></table></div>
-      ${proSumme !== groesse ? `<p class="fehler-text">Zusammen ${proSumme} statt ${groesse} Karten pro Booster.</p>` : ""}
+      <tr class="summe"><td>Gesamt</td><td class="l-mitte">${proSumme}</td><td>${brauch}</td><td>${alle}</td></tr></tbody></table></div>
       ${fehlt.map(z => `<p class="fehler-text">${z.name}: dir fehlen ${z.brauch - z.hat} Karten.</p>`).join("")}
       ${istStandard ? "" : `<button type="button" class="quelle" id="l_standard">${ICON.laden}<span><b>Zurück auf den Standard</b><small>${esc(FACH_NAME.filter(([f]) => std[f]).map(([f, name]) => `${std[f]} ${name}`).join(", "))}</small></span></button>`}
       <ol class="l-schritte">
