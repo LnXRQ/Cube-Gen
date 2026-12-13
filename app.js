@@ -975,7 +975,7 @@ function listeBlatt(c) {
   let neu = new Set();                                   // Karten, die nicht aus der Kiste stammen (neu gedruckt)
   const istNeu = k => neu.has(norm(vorne(k.name)));
   const box = blatt(`<h2>Liste und Booster</h2>
-    <p class="klein-text">${esc(c.name)} · ${c.karten.length} Karten, nach Farben sortiert wie in deiner Kiste.</p>
+    <p class="klein-text">${esc(c.name)} · ${c.karten.length} Karten, nach Farben sortiert wie in deiner Kiste. Tipp auf eine Karte, dann siehst du sie groß.</p>
     <p class="abschnitt">Booster packen</p>
     <div class="zeile"><span>Spieler</span><span class="stepper"><button type="button" data-r="-1" aria-label="weniger">−</button><output id="l_spieler"></output><button type="button" data-r="1" aria-label="mehr">+</button></span></div>
     <div id="l_plan" class="l-plan"></div>
@@ -1001,7 +1001,7 @@ function listeBlatt(c) {
     kartenZiel.innerHTML = FACH_NAME.filter(([f]) => (gruppen[f] || []).length).map(([f, name]) => {
       const l = gruppen[f], n = l.filter(istNeu).length;
       return `<p class="abschnitt"><i class="l-punkt" style="background:${farbe[f]}"></i>${name} · ${l.length}${n ? ` · ${n} neu` : ""}</p>
-        <ul class="d-liste">${l.map(k => `<li>${esc(vorne(k.name))}${istNeu(k) ? `<small class="neu">neu</small>` : ""}</li>`).join("")}</ul>`;
+        <ul class="d-liste">${l.map(k => `<li><button type="button" class="l-karte" data-id="${esc(k.id)}">${esc(vorne(k.name))}${istNeu(k) ? `<small class="neu">neu</small>` : ""}</button></li>`).join("")}</ul>`;
     }).join("");
   };
   const text = () => {
@@ -1028,6 +1028,11 @@ function listeBlatt(c) {
       t.value = text(); t.focus(); t.select(); hinweis("Markiert – jetzt kopieren.");
     }
   };
+  // Tippen auf eine Karte zeigt sie groß (Bild aus dem Speicher, sonst der Kartentext)
+  kartenZiel.addEventListener("click", ev => {
+    const el = ev.target.closest(".l-karte");
+    if (el) zoom(c.karten.find(k => k.id === el.dataset.id));
+  });
   zeichnePlan(); zeichneKarten();
   // Welche Karten neu gedruckt sind, weiß nur der Vergleich mit der Kiste am PC – kommt nach, wenn die Kartendaten da sind
   if (S.db) (async () => {
