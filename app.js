@@ -20,6 +20,7 @@ const ICON = {
   mehr: `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg>`,
   stern: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.6 6.9L22 12l-7.4 3.1L12 22l-2.6-6.9L2 12l7.4-3.1z"/></svg>`,
   wischen: `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="3" width="10" height="14" rx="1.6" transform="rotate(12 12 10)"/><path d="M3 20h6M15 20h6M18 17.5l3 2.5-3 2.5M6 17.5L3 20l3 2.5"/></svg>`,
+  bild: `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2.5" width="14" height="19" rx="2"/><path d="M8 15.5l3-3.2 2.2 2.2L16 11.5"/><circle cx="9.5" cy="7.5" r="1.3"/></svg>`,
   liste: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/></svg>`
 };
 
@@ -975,7 +976,7 @@ function listeBlatt(c) {
   let neu = new Set();                                   // Karten, die nicht aus der Kiste stammen (neu gedruckt)
   const istNeu = k => neu.has(norm(vorne(k.name)));
   const box = blatt(`<h2>Liste und Booster</h2>
-    <p class="klein-text">${esc(c.name)} · ${c.karten.length} Karten, nach Farben sortiert wie in deiner Kiste. Tipp auf eine Karte, dann siehst du sie groß.</p>
+    <p class="klein-text">${esc(c.name)} · ${c.karten.length} Karten, nach Farben sortiert wie in deiner Kiste. Tipp auf eine Farbe in der Tabelle, dann springst du zu ihren Karten. Tipp auf eine Karte, dann siehst du sie groß.</p>
     <p class="abschnitt">Booster packen</p>
     <div class="zeile"><span>Spieler</span><span class="stepper"><button type="button" data-r="-1" aria-label="weniger">−</button><output id="l_spieler"></output><button type="button" data-r="1" aria-label="mehr">+</button></span></div>
     <div id="l_plan" class="l-plan"></div>
@@ -988,7 +989,7 @@ function listeBlatt(c) {
     const erste = p.zeilen.find(z => z.brauch);
     planZiel.innerHTML = `<p class="klein-text">${spieler} Spieler × ${runden} Booster × ${groesse} Karten = <b>${p.brauch}</b> Karten in ${p.booster} Boostern.${p.summe > p.brauch ? ` ${p.summe - p.brauch} bleiben in der Kiste.` : ""}</p>
       <table class="l-tab"><thead><tr><th>Farbe</th><th>brauchst du</th><th>hast du</th><th>pro Booster</th></tr></thead><tbody>
-      ${p.zeilen.filter(z => z.hat).map(z => `<tr><td><i class="l-punkt" style="background:${farbe[z.f]}"></i>${z.name}</td><td><b>${z.brauch}</b></td><td>${z.hat}</td><td>${z.pro}</td></tr>`).join("")}
+      ${p.zeilen.filter(z => z.hat).map(z => `<tr data-fach="${z.f}"><td><i class="l-punkt" style="background:${farbe[z.f]}"></i>${z.name}</td><td><b>${z.brauch}</b></td><td>${z.hat}</td><td>${z.pro}</td></tr>`).join("")}
       <tr class="summe"><td>Gesamt</td><td>${p.brauch}</td><td>${p.summe}</td><td>${p.pro}</td></tr></tbody></table>
       <ol class="l-schritte">
         <li>Leg ${p.booster} Stapel aus, am besten ${runden} Reihen à ${spieler}: eine Reihe pro Booster-Runde.</li>
@@ -1000,8 +1001,8 @@ function listeBlatt(c) {
   const zeichneKarten = () => {
     kartenZiel.innerHTML = FACH_NAME.filter(([f]) => (gruppen[f] || []).length).map(([f, name]) => {
       const l = gruppen[f], n = l.filter(istNeu).length;
-      return `<p class="abschnitt"><i class="l-punkt" style="background:${farbe[f]}"></i>${name} · ${l.length}${n ? ` · ${n} neu` : ""}</p>
-        <ul class="d-liste">${l.map(k => `<li><button type="button" class="l-karte" data-id="${esc(k.id)}">${esc(vorne(k.name))}${istNeu(k) ? `<small class="neu">neu</small>` : ""}</button></li>`).join("")}</ul>`;
+      return `<p class="abschnitt" data-sprung="${f}"><i class="l-punkt" style="background:${farbe[f]}"></i>${name} · ${l.length}${n ? ` · ${n} neu` : ""}</p>
+        <ul class="d-liste">${l.map(k => `<li><button type="button" class="l-karte" data-id="${esc(k.id)}"><span>${esc(vorne(k.name))}</span><span class="l-rechts">${istNeu(k) ? `<small class="neu">neu</small>` : ""}${ICON.bild}</span></button></li>`).join("")}</ul>`;
     }).join("");
   };
   const text = () => {
@@ -1028,6 +1029,12 @@ function listeBlatt(c) {
       t.value = text(); t.focus(); t.select(); hinweis("Markiert – jetzt kopieren.");
     }
   };
+  // Tippen auf eine Farbe in der Tabelle springt zu ihren Karten
+  planZiel.addEventListener("click", ev => {
+    const tr = ev.target.closest("tr[data-fach]");
+    const ziel = tr && kartenZiel.querySelector(`[data-sprung="${tr.dataset.fach}"]`);
+    if (ziel) ziel.scrollIntoView({behavior: "smooth", block: "start"});
+  });
   // Tippen auf eine Karte zeigt sie groß (Bild aus dem Speicher, sonst der Kartentext)
   kartenZiel.addEventListener("click", ev => {
     const el = ev.target.closest(".l-karte");
