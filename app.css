@@ -275,3 +275,16 @@ svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-l
 @keyframes dreh{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.foil,.lade i{animation:none}.blatt{animation:none}.karte,.w-karte,.w-karte.fliegt{transition:none}}
 @media (min-width:700px){.paket{grid-template-columns:repeat(5,minmax(0,1fr))}.raster{grid-template-columns:repeat(6,minmax(0,1fr))}#app{max-width:1000px;margin:0 auto}}
+
+/* Liste und Booster */
+.l-plan,.l-karten{display:flex;flex-direction:column;gap:10px}
+.l-tab{width:100%;border-collapse:separate;border-spacing:0;border:1px solid var(--eis-hauch);border-radius:12px;overflow:hidden;background:rgba(3,12,17,.55);font-size:15px}
+.l-tab th{font:600 12px/1.25 var(--ui);color:var(--asche);text-align:right;padding:9px 10px;border-bottom:1px solid var(--eis-hauch)}
+.l-tab td{padding:8px 10px;text-align:right;border-top:1px solid var(--eis-hauch);font-variant-numeric:tabular-nums;white-space:nowrap}
+.l-tab th:first-child,.l-tab td:first-child{text-align:left}
+.l-tab tbody tr:first-child td{border-top:0}
+.l-tab td b{font-weight:800;color:var(--text)}
+.l-tab .summe td{font-weight:800;border-top:1px solid var(--eis-matt)}
+.l-punkt{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px;vertical-align:middle;flex:none}
+.l-schritte{margin:0;padding-left:22px;color:var(--text);font-size:15px;line-height:1.45;display:flex;flex-direction:column;gap:6px}
+.d-liste small.neu{color:var(--glut);font-weight:700}

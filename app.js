@@ -20,6 +20,7 @@ const ICON = {
   mehr: `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg>`,
   stern: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.6 6.9L22 12l-7.4 3.1L12 22l-2.6-6.9L2 12l7.4-3.1z"/></svg>`,
   wischen: `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="3" width="10" height="14" rx="1.6" transform="rotate(12 12 10)"/><path d="M3 20h6M15 20h6M18 17.5l3 2.5-3 2.5M6 17.5L3 20l3 2.5"/></svg>`,
+  liste: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/></svg>`
 };
 
 // ================================================================ Speicher auf dem iPhone (IndexedDB)
@@ -208,9 +209,11 @@ function cubeMenue(c) {
   const b = c.bilder || {};
   const box = blatt(`<h2>${esc(c.name)}</h2>
     <p class="klein-text">${c.format === "commander" ? "Commander" : "Vintage"} · ${c.karten.length} Karten · Bilder ${b.da || 0} von ${b.gesamt || "?"}${c.quelle ? ` · ${esc(c.quelle)}` : ""}</p>
+    <button type="button" class="quelle" id="m_liste">${ICON.liste}<span><b>Liste und Booster</b><small>alle Karten nach Farben wie in der Kiste, so packst du die Booster</small></span></button>
     <button type="button" class="quelle" id="m_druck">${ICON.datei}<span><b>Druck- und Sortierliste</b><small>was du drucken musst und was aus der Kiste rausgeht</small></span></button>
     <button type="button" class="quelle" id="m_bilder">${ICON.laden}<span><b>${S.laedt.has(c.id) ? "Laden neu starten" : "Bilder laden"}</b><small>${S.laedt.has(c.id) ? "falls es hängt – fertige Bilder bleiben" : "im WLAN, danach offline"}</small></span></button>
     <button type="button" class="quelle" id="m_weg">${ICON.weg}<span><b>Vom iPhone löschen</b><small>deine Drafts bleiben</small></span></button>`);
+  box.querySelector("#m_liste").onclick = () => listeBlatt(c);
   box.querySelector("#m_druck").onclick = () => druckBlatt(c);
   box.querySelector("#m_bilder").onclick = () => { blattZu(); bilderLaden(c); };
   let sicher = false;
@@ -937,6 +940,104 @@ async function druckBlatt(c, oben = "") {
     await lege("cubes", c); blattZu(); await ladeAlles(); if (S.ansicht === "start") zeichneStart();
     hinweis("Abgehakt.");
   };
+}
+
+// ================================================================ Liste und Booster
+// Alle Karten nach Farben, so wie sie in der Kiste liegen, und wie viele Karten jeder Farbe in die Booster kommen.
+const FACH_NAME = [["W", "Weiß"], ["U", "Blau"], ["B", "Schwarz"], ["R", "Rot"], ["G", "Grün"], ["Multi", "Mehrfarbig"], ["Farblos", "Farblos"], ["Land", "Land"]];
+const fachVon = k => k.fach || (k.land ? "Land" : !k.farben ? "Farblos" : k.farben.length > 1 ? "Multi" : k.farben);
+
+// Verteilt die benötigten Karten anteilig auf die Farben (größter Rest zuerst), nie mehr als da sind.
+function boosterPlan(gruppen, spieler, runden, groesse) {
+  const hat = FACH_NAME.map(([f]) => (gruppen[f] || []).length);
+  const summe = hat.reduce((a, b) => a + b, 0);
+  const booster = spieler * runden;
+  const brauch = Math.min(summe, booster * groesse);
+  const roh = hat.map(h => (summe ? brauch * h / summe : 0));
+  const n = roh.map(Math.floor);
+  let rest = brauch - n.reduce((a, b) => a + b, 0);
+  for (const [, i] of roh.map((r, i) => [r - Math.floor(r), i]).sort((a, b) => b[0] - a[0])) {
+    if (rest <= 0) break;
+    if (n[i] < hat[i]) { n[i]++; rest--; }
+  }
+  const spanne = x => (Math.floor(x / booster) === Math.ceil(x / booster) ? `${x / booster}` : `${Math.floor(x / booster)}–${Math.ceil(x / booster)}`);
+  return {booster, brauch, summe, pro: spanne(brauch),
+    zeilen: FACH_NAME.map(([f, name], i) => ({f, name, hat: hat[i], brauch: n[i], pro: spanne(n[i])}))};
+}
+
+function listeBlatt(c) {
+  const gruppen = {};
+  for (const k of c.karten) (gruppen[fachVon(k)] = gruppen[fachVon(k)] || []).push(k);
+  for (const l of Object.values(gruppen)) l.sort((a, b) => vorne(a.name).localeCompare(vorne(b.name), "de"));
+  const farbe = Object.fromEntries(W_FARBEN);
+  const runden = c.runden || 3, groesse = c.groesse || 15;
+  let spieler = Math.min(12, Math.max(2, c.spieler || 8));
+  let neu = new Set();                                   // Karten, die nicht aus der Kiste stammen (neu gedruckt)
+  const istNeu = k => neu.has(norm(vorne(k.name)));
+  const box = blatt(`<h2>Liste und Booster</h2>
+    <p class="klein-text">${esc(c.name)} · ${c.karten.length} Karten, nach Farben sortiert wie in deiner Kiste.</p>
+    <p class="abschnitt">Booster packen</p>
+    <div class="zeile"><span>Spieler</span><span class="stepper"><button type="button" data-r="-1" aria-label="weniger">−</button><output id="l_spieler"></output><button type="button" data-r="1" aria-label="mehr">+</button></span></div>
+    <div id="l_plan" class="l-plan"></div>
+    <div id="l_karten" class="l-karten"></div>
+    <button type="button" class="gross" id="l_kopieren">Liste kopieren</button>`);
+  const planZiel = box.querySelector("#l_plan"), kartenZiel = box.querySelector("#l_karten");
+  const zeichnePlan = () => {
+    const p = boosterPlan(gruppen, spieler, runden, groesse);
+    box.querySelector("#l_spieler").textContent = `${spieler}`;
+    const erste = p.zeilen.find(z => z.brauch);
+    planZiel.innerHTML = `<p class="klein-text">${spieler} Spieler × ${runden} Booster × ${groesse} Karten = <b>${p.brauch}</b> Karten in ${p.booster} Boostern.${p.summe > p.brauch ? ` ${p.summe - p.brauch} bleiben in der Kiste.` : ""}</p>
+      <table class="l-tab"><thead><tr><th>Farbe</th><th>brauchst du</th><th>hast du</th><th>pro Booster</th></tr></thead><tbody>
+      ${p.zeilen.filter(z => z.hat).map(z => `<tr><td><i class="l-punkt" style="background:${farbe[z.f]}"></i>${z.name}</td><td><b>${z.brauch}</b></td><td>${z.hat}</td><td>${z.pro}</td></tr>`).join("")}
+      <tr class="summe"><td>Gesamt</td><td>${p.brauch}</td><td>${p.summe}</td><td>${p.pro}</td></tr></tbody></table>
+      <ol class="l-schritte">
+        <li>Leg ${p.booster} Stapel aus, am besten ${runden} Reihen à ${spieler}: eine Reihe pro Booster-Runde.</li>
+        <li>Misch jede Farbe für sich und zähl die Karten aus der Spalte „brauchst du“ ab. Der Rest bleibt in der Kiste.</li>
+        <li>Verteil reihum: ${erste ? `Von ${erste.name} kommt` : "Es kommt"} je eine Karte auf Stapel 1, 2, 3 …, nach Stapel ${p.booster} geht es wieder bei 1 los. Mit der nächsten Farbe machst du einfach beim nächsten Stapel weiter, in der Reihenfolge der Tabelle.</li>
+        <li>Am Ende hat jeder Stapel ${p.pro} Karten, und jede Farbe ist in jedem Booster ungefähr gleich oft drin.</li>
+      </ol>`;
+  };
+  const zeichneKarten = () => {
+    kartenZiel.innerHTML = FACH_NAME.filter(([f]) => (gruppen[f] || []).length).map(([f, name]) => {
+      const l = gruppen[f], n = l.filter(istNeu).length;
+      return `<p class="abschnitt"><i class="l-punkt" style="background:${farbe[f]}"></i>${name} · ${l.length}${n ? ` · ${n} neu` : ""}</p>
+        <ul class="d-liste">${l.map(k => `<li>${esc(vorne(k.name))}${istNeu(k) ? `<small class="neu">neu</small>` : ""}</li>`).join("")}</ul>`;
+    }).join("");
+  };
+  const text = () => {
+    const p = boosterPlan(gruppen, spieler, runden, groesse);
+    const z = [`${c.name} · ${c.karten.length} Karten`, "",
+      `Booster: ${spieler} Spieler × ${runden} × ${groesse} = ${p.brauch} Karten in ${p.booster} Boostern`];
+    for (const r of p.zeilen) if (r.hat) z.push(`${r.name}: ${r.brauch} von ${r.hat} (${r.pro} pro Booster)`);
+    for (const [f, name] of FACH_NAME) {
+      const l = gruppen[f] || [];
+      if (!l.length) continue;
+      z.push("", `${name} · ${l.length}`);
+      for (const k of l) z.push(vorne(k.name) + (istNeu(k) ? " (neu)" : ""));
+    }
+    return z.join("\n");
+  };
+  box.querySelectorAll(".stepper button").forEach(b => b.onclick = () => {
+    spieler = Math.min(12, Math.max(2, spieler + Number(b.dataset.r))); zeichnePlan();
+  });
+  box.querySelector("#l_kopieren").onclick = async ev => {
+    try { await navigator.clipboard.writeText(text()); hinweis("Kopiert."); }
+    catch (e) {
+      let t = box.querySelector("#l_text");
+      if (!t) { ev.currentTarget.insertAdjacentHTML("afterend", `<textarea class="w-druck" id="l_text" readonly rows="8"></textarea>`); t = box.querySelector("#l_text"); }
+      t.value = text(); t.focus(); t.select(); hinweis("Markiert – jetzt kopieren.");
+    }
+  };
+  zeichnePlan(); zeichneKarten();
+  // Welche Karten neu gedruckt sind, weiß nur der Vergleich mit der Kiste am PC – kommt nach, wenn die Kartendaten da sind
+  if (S.db) (async () => {
+    try {
+      await dbImMotor();
+      const r = await rufe("druckliste", {namen: c.karten.map(k => k.name), schon: [], weg: []});
+      neu = new Set([...r.drucken, ...r.andere.map(a => a.name)].map(n => norm(vorne(n))));
+      if (kartenZiel.isConnected && neu.size) zeichneKarten();
+    } catch (e) {}
+  })();
 }
 
 // ================================================================ Draft starten: der Tisch
