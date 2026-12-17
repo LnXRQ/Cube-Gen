@@ -993,25 +993,42 @@ function listeBlatt(c) {
   const standard = () => standardProBooster(hat, (Math.min(12, Math.max(2, c.spieler || 8))) * runden, groesse, c.format);
   let pro = c.booster_pro && FACH_NAME.every(([f]) => Number.isInteger(c.booster_pro[f])) ? {...c.booster_pro} : standard();
   const proText = () => FACH_NAME.filter(([f]) => pro[f]).map(([f, name]) => `${pro[f]} ${name}`).join(", ");
+  // Wechsel: jeder zweite Booster (1, 3, 5 …) bekommt 1 Mehrfarbige mehr, dafür 1 Karte einer Farbe weniger – reihum Weiß, Blau, Schwarz, Rot, Grün
+  const standardWechsel = () => c.format !== "commander" && groesse === 15;
+  let wechsel = typeof c.booster_wechsel === "boolean" ? c.booster_wechsel : standardWechsel();
+  const MONO = ["W", "U", "B", "R", "G"];
+  const wechselPlan = booster => {
+    const farben = MONO.filter(f => (pro[f] || 0) >= 1), abzug = Object.fromEntries(MONO.map(f => [f, []]));
+    let k = 0;
+    if (wechsel && farben.length) for (let n = 1; n <= booster; n += 2) abzug[farben[k++ % farben.length]].push(n);
+    return {abzug, extra: k};
+  };
+  const braucht = (f, booster, w) => (pro[f] || 0) * booster - (w.abzug[f] ? w.abzug[f].length : 0) + (f === "Multi" ? w.extra : 0);
+  const name = f => FACH_NAME.find(([x]) => x === f)[1];
+  const wechselText = w => MONO.filter(f => w.abzug[f].length).map(f => `${name(f)} bei ${w.abzug[f].join(", ")}`).join(" · ");
   const zeichnePlan = () => {
     const booster = spieler * runden;
-    const zeilen = FACH_NAME.filter(([f]) => hat[f] || pro[f]).map(([f, name]) => ({f, name, pro: pro[f] || 0, brauch: (pro[f] || 0) * booster, hat: hat[f] || 0}));
+    const w = wechselPlan(booster);
+    const zeilen = FACH_NAME.filter(([f]) => hat[f] || pro[f]).map(([f, name]) => ({f, name, pro: pro[f] || 0, brauch: braucht(f, booster, w), hat: hat[f] || 0}));
     const proSumme = zeilen.reduce((a, z) => a + z.pro, 0), brauch = proSumme * booster, alle = c.karten.length;
     const fehlt = zeilen.filter(z => z.brauch > z.hat);
-    const std = standard(), istStandard = FACH_NAME.every(([f]) => (std[f] || 0) === (pro[f] || 0));
+    const std = standard(), istStandard = wechsel === standardWechsel() && FACH_NAME.every(([f]) => (std[f] || 0) === (pro[f] || 0));
     box.querySelector("#l_spieler").textContent = `${spieler}`;
     planZiel.innerHTML = `<p class="klein-text">${spieler} Spieler × ${runden} Booster = <b>${booster} Booster</b> à ${proSumme} Karten. Mit − und + stellst du ein, wie viele Karten jeder Farbe in einen Booster kommen.</p>
       <div class="l-tab-rahmen"><table class="l-tab"><thead><tr><th>Farbe</th><th class="l-mitte">pro Booster</th><th>brauchst du</th><th>hast du</th></tr></thead><tbody>
       ${zeilen.map(z => `<tr data-fach="${z.f}"><td><i class="l-punkt" style="background:${farbe[z.f]}"></i>${z.name}</td>
-        <td class="l-mitte"><span class="l-step"><button type="button" data-f="${z.f}" data-r="-1" aria-label="${z.name} weniger">−</button><b>${z.pro}</b><button type="button" data-f="${z.f}" data-r="1" aria-label="${z.name} mehr">+</button></span></td>
+        <td class="l-mitte"><span class="l-step"><button type="button" data-f="${z.f}" data-r="-1" aria-label="${z.name} weniger">−</button><b>${z.pro}</b><button type="button" data-f="${z.f}" data-r="1" aria-label="${z.name} mehr">+</button></span>${w.extra && (z.f === "Multi" || w.abzug[z.f]?.length) ? `<small class="l-wechsel">${z.f === "Multi" ? `${z.pro + 1} in ${w.extra} Boostern` : `nur ${z.pro - 1} in ${w.abzug[z.f].length} Boostern`}</small>` : ""}</td>
         <td${z.brauch > z.hat ? ' class="l-fehlt"' : ""}><b>${z.brauch}</b></td><td>${z.hat}</td></tr>`).join("")}
-      <tr class="summe"><td>Gesamt</td><td class="l-mitte">${proSumme}</td><td>${brauch}</td><td>${alle}</td></tr></tbody></table></div>
+      <tr class="summe"><td>Gesamt</td><td class="l-mitte${proSumme !== groesse ? " l-fehlt" : ""}">${proSumme}</td><td>${brauch}</td><td>${alle}</td></tr></tbody></table></div>
+      <label class="d-schalter"><input type="checkbox" id="l_wechsel"${wechsel ? " checked" : ""}><span><b>Mehr Mehrfarbige im Wechsel</b><br><small class="klein-text">Jeder zweite Booster bekommt 1 Mehrfarbige mehr, dafür 1 Karte einer Farbe weniger, reihum.</small></span></label>
+      ${proSumme !== groesse ? `<p class="fehler-text">Zusammen ${proSumme} statt ${groesse} Karten pro Booster.</p>` : ""}
       ${fehlt.map(z => `<p class="fehler-text">${z.name}: dir fehlen ${z.brauch - z.hat} Karten.</p>`).join("")}
       ${istStandard ? "" : `<button type="button" class="quelle" id="l_standard">${ICON.laden}<span><b>Zurück auf den Standard</b><small>${esc(FACH_NAME.filter(([f]) => std[f]).map(([f, name]) => `${std[f]} ${name}`).join(", "))}</small></span></button>`}
       <ol class="l-schritte">
-        <li>Leg ${booster} Stapel aus, am besten ${runden} Reihen à ${spieler}: eine Reihe pro Booster-Runde.</li>
+        <li>Leg ${booster} Stapel aus, am besten ${runden} Reihen à ${spieler}: eine Reihe pro Booster-Runde.${w.extra ? ` Zähl sie Reihe für Reihe von links nach rechts durch (${Array.from({length: runden}, (_, r) => `${r * spieler + 1}–${(r + 1) * spieler}`).join(", ")}).` : ""}</li>
         <li>Misch jede Farbe für sich.</li>
         <li>Leg auf jeden Stapel genau ${esc(proText())}.</li>
+        ${w.extra ? `<li>Auf die ungeraden Stapel (1, 3, 5 …) legst du 1 Mehrfarbige mehr und nimmst dafür 1 Karte einer Farbe wieder weg: ${esc(wechselText(w))}.</li>` : ""}
         <li>Dann hat jeder Booster ${proSumme} Karten.${alle > brauch ? ` ${alle - brauch} Karten bleiben in der Kiste.` : ""}</li>
       </ol>`;
   };
@@ -1027,7 +1044,9 @@ function listeBlatt(c) {
     const z = [`${c.name} · ${c.karten.length} Karten`, "",
       `Booster: ${spieler} Spieler × ${runden} = ${booster} Booster à ${proSumme} Karten`,
       `Pro Booster: ${proText()}`];
-    for (const [f, name] of FACH_NAME) if (hat[f] || pro[f]) z.push(`${name}: ${(pro[f] || 0) * booster} von ${hat[f] || 0}`);
+    const w = wechselPlan(booster);
+    if (w.extra) z.push(`Ungerade Booster (1, 3, 5 …): 1 Mehrfarbige mehr, dafür 1 Karte weniger von ${wechselText(w)}`);
+    for (const [f, nm] of FACH_NAME) if (hat[f] || pro[f]) z.push(`${nm}: ${braucht(f, booster, w)} von ${hat[f] || 0}`);
     for (const [f, name] of FACH_NAME) {
       const l = gruppen[f] || [];
       if (!l.length) continue;
@@ -1057,12 +1076,18 @@ function listeBlatt(c) {
       return zeichnePlan();
     }
     if (ev.target.closest("#l_standard")) {
-      pro = standard(); delete c.booster_pro; lege("cubes", c).catch(() => {});
+      pro = standard(); wechsel = standardWechsel(); delete c.booster_pro; delete c.booster_wechsel; lege("cubes", c).catch(() => {});
       return zeichnePlan();
     }
+    if (ev.target.closest("#l_wechsel, .d-schalter")) return;
     const tr = ev.target.closest("tr[data-fach]");
     const ziel = tr && kartenZiel.querySelector(`[data-sprung="${tr.dataset.fach}"]`);
     if (ziel) ziel.scrollIntoView({behavior: "smooth", block: "start"});
+  });
+  planZiel.addEventListener("change", ev => {
+    if (ev.target.id !== "l_wechsel") return;
+    wechsel = ev.target.checked; c.booster_wechsel = wechsel; lege("cubes", c).catch(() => {});
+    zeichnePlan();
   });
   // Tippen auf eine Karte zeigt sie groß (Bild aus dem Speicher, sonst der Kartentext)
   kartenZiel.addEventListener("click", ev => {

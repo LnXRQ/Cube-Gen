@@ -303,3 +303,6 @@ svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-l
 .l-step b{min-width:18px;text-align:center;font-size:17px}
 .l-tab td.l-fehlt,.l-tab td.l-fehlt b{color:var(--rot)}
 @media (max-width:400px){.l-tab th,.l-tab td{padding-left:7px;padding-right:7px}}
+.l-wechsel{display:block;font-size:11px;color:var(--asche);margin-top:3px;white-space:nowrap}
+.l-plan .d-schalter{align-items:flex-start}
+.l-plan .d-schalter small{display:block;margin:2px 0 0}
