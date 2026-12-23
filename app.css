@@ -318,16 +318,16 @@ svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-l
 .band-reihe img{display:block;flex:none;aspect-ratio:480/760;border-radius:10px}
 .band-rahmen{position:absolute;left:50%;top:12px;bottom:12px;width:calc(var(--pack,150px) + 24px);transform:translateX(-50%);border:4px solid #ffd54a;border-radius:18px;box-shadow:0 0 22px rgba(255,213,74,.55);pointer-events:none}
 .band.steht .band-reihe img:not(.treffer){opacity:.3;transition:opacity .4s}
-.band-text{min-height:132px;padding:0 24px;text-align:center;max-width:460px}
+.band-text{padding:0 24px;text-align:center;max-width:460px}
 .band-text b{display:block;font:var(--zier-w) 34px/1.1 var(--zier)}
 .band-text span{display:block;font-weight:700;margin-top:4px}
 .band-text p{margin:8px 0 0;color:#c9d2f2}
 .band .gross{width:min(320px,calc(100% - 32px))}
 .band.steht .treffer,#spiel .steht .treffer{animation:band-puls .55s ease-out}
 @keyframes band-puls{45%{transform:scale(1.12)}}
-.band.abgelegt{gap:16px}
-.band.abgelegt .band-bahn{--k:.6;transform-origin:50% 0;transform:scale(var(--k));margin-bottom:calc((var(--pack) * 1.583 + 56px) * (var(--k) - 1));border-color:transparent}
-.band.abgelegt .band-bahn::before,.band.abgelegt .band-bahn::after{content:"";position:absolute;left:-50%;right:-50%;height:2px;background:#85e0f0}.band.abgelegt .band-bahn::before{top:-2px}.band.abgelegt .band-bahn::after{bottom:-2px}
+.band.abgelegt{gap:14px}
+.band.abgelegt .band-bahn{--k:.5;transform-origin:50% 0;transform:scale(var(--k));margin-bottom:calc((var(--pack) * 1.583 + 56px) * (var(--k) - 1));border-color:transparent}
+.band.abgelegt .band-bahn::before,.band.abgelegt .band-bahn::after{content:"";position:absolute;left:-90%;right:-90%;height:2px;background:#85e0f0}.band.abgelegt .band-bahn::before{top:-2px}.band.abgelegt .band-bahn::after{bottom:-2px}
 .band.abgelegt .band-fenster{overflow:visible}
 .band-ergebnis{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:center;width:100%;max-width:460px;padding:0 16px}
 .band-ergebnis img{display:block;width:min(34vw,19vh);aspect-ratio:480/760;border-radius:10px;box-shadow:0 0 0 3px #ffd54a,0 0 22px rgba(255,213,74,.5)}
@@ -339,8 +339,18 @@ svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-l
 @media (prefers-reduced-motion:reduce){.band *{animation:none!important}}
 .buzzer{width:132px;height:132px;flex:none;border:0;border-radius:50%;color:#fff;font:var(--zier-w) 23px/1 var(--zier);background:radial-gradient(circle at 50% 32%,#ff7d74,#d3202b 62%,#9a0f1c);box-shadow:0 10px 0 #5e0a13,0 18px 30px rgba(0,0,0,.5),inset 0 3px 6px rgba(255,255,255,.35);touch-action:manipulation}
 .buzzer:active{transform:translateY(8px);box-shadow:0 2px 0 #5e0a13,0 6px 12px rgba(0,0,0,.5)}
+.buzzer:disabled{animation:buzzer-weg .35s ease-in forwards}@keyframes buzzer-weg{30%{transform:translateY(8px)}to{opacity:0;transform:translateY(8px) scale(.8)}}
+@media (max-height:870px){.band.abgelegt .band-titel{display:none}.band.abgelegt .band-bahn{--k:.46}}
+@media (max-height:700px){.band.abgelegt .band-logo{width:min(40vw,20vh)}.band.abgelegt{gap:10px}.buzzer{width:112px;height:112px}}
 .band-karten{width:100%;padding:0 16px;max-width:460px}.band-karten p{margin:0 0 8px;text-align:center;color:#c9d2f2;font-size:15px}
 .band-karten>div{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.band{gap:18px}
+.band-logo{width:min(76vw,44vh,420px);flex:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.band.abgelegt .band-logo{width:min(50vw,25vh)}
+.band.faehrt .lg-b{animation-duration:.42s}.band.faehrt .lg-riss,.band.faehrt .lg-glut{animation-duration:.6s}
+.band.steht .band-logo{animation:logo-knall .7s ease-out}
+@keyframes logo-knall{18%{transform:scale(1.13);filter:drop-shadow(0 0 26px var(--typ,#ffd54a)) brightness(1.5)}}
+.band-ton{position:absolute;top:calc(var(--oben) + 8px);right:max(10px,var(--rechts,0px));width:44px;height:44px;padding:10px;border:0;border-radius:50%;background:rgba(255,255,255,.09);color:#e6ecff;z-index:2}.band-ton svg{display:block;width:100%;height:100%}
 .band-pack{width:min(56vw,30vh);aspect-ratio:480/760;border-radius:14px;border:4px solid #ffd54a;box-shadow:0 0 26px rgba(255,213,74,.5)}
 .band.uebersicht{justify-content:flex-start;overflow-y:auto;gap:14px}.band.uebersicht>*{flex:none}
 .band-meine{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));grid-auto-flow:column;gap:10px;padding:0 16px;width:100%;max-width:460px}

@@ -1,0 +1,10 @@
+svg.lg{display:block;width:100%;height:auto;overflow:visible;fill:#000;stroke:none;stroke-width:1;stroke-linecap:butt;stroke-linejoin:miter}
+.lg-glanz{animation:lg-glanz 4.6s ease-in-out infinite}@keyframes lg-glanz{0%,35%{transform:none}75%,to{transform:translateX(1010px)}}
+.lg-glut{animation:lg-glut 2.6s ease-in-out infinite}@keyframes lg-glut{50%{opacity:.55}}
+.lg-b,.lg-s,.lg-split{transform-box:fill-box;transform-origin:center}
+.lg-farben .lg-b{animation:lg-schweb 3.4s ease-in-out calc(var(--i)*-.62s) infinite}@keyframes lg-schweb{50%{transform:translateY(-4px) rotate(1.2deg)}}
+.lg-riss{animation:lg-riss 2.8s ease-in-out calc(var(--i,0)*-.5s) infinite}@keyframes lg-riss{50%{opacity:.35}}
+.lg-neon .lg-b:nth-of-type(3){animation:lg-flack 5s linear infinite}@keyframes lg-flack{0%,43%,46%,49%,to{opacity:1}44%,48%{opacity:.25}}
+.lg-splitter .lg-s{animation:lg-ruck 4s steps(1) infinite}@keyframes lg-ruck{0%,to{transform:none}70%{transform:translateX(calc(var(--r)*7px))}73%{transform:translateX(calc(var(--r)*-4px))}76%{transform:none}}
+.lg-split{animation:lg-schweb 3s ease-in-out calc(var(--i)*-.4s) infinite}
+@media (prefers-reduced-motion:reduce){.lg *{animation:none!important}}

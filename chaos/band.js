@@ -43,7 +43,7 @@ export function bandFahren(ziel, sorten, treffer, {pfad = "chaos/", breite = 150
   const von = mitte(halt + laenge), bis = mitte(halt);
   const ruhig = matchMedia("(prefers-reduced-motion: reduce)").matches;
   return new Promise(fertig => {
-    let ende = false, letzte = halt + laenge;
+    let ende = false, letzte = (halt + laenge) * 2;
     const schluss = () => { if (ende) return; ende = true; el.style.transform = `translate3d(${mitte(halt)}px,0,0)`; el.children[halt].classList.add("treffer"); fertig(); };
     ziel.bandSchluss = schluss;                          // zum Überspringen
     if (ruhig) return schluss();
@@ -54,8 +54,9 @@ export function bandFahren(ziel, sorten, treffer, {pfad = "chaos/", breite = 150
       const w = weg(t);
       const x = von + (bis - von) * w;
       el.style.transform = `translate3d(${x}px,0,0)`;
-      const vorn = Math.round((ziel.clientWidth / 2 - x - breite / 2) / schritt);
-      if (vorn !== letzte) { letzte = vorn; if (tick) tick(t); }
+      // Ticken bei jedem Booster, beim langsamen Auslaufen auch bei jedem halben
+      const vorn = Math.round((ziel.clientWidth / 2 - x - breite / 2) / schritt * 2);
+      if (vorn !== letzte) { letzte = vorn; if (tick && (vorn % 2 === 0 || t > .62)) tick(t); }
       t < 1 ? requestAnimationFrame(bild) : schluss();
     };
     requestAnimationFrame(bild);

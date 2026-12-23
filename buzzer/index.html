@@ -39,20 +39,25 @@ h2{font-weight:800;font-size:26px;margin:0 0 10px}
 .abgelegt .info,.abgelegt #karten figure{opacity:0}.gelandet .info,.gelandet #karten figure{opacity:1;animation:auf .45s ease-out backwards}.gelandet #karten figure{animation-delay:.45s}.gelandet #karten figure+figure{animation-delay:.7s}
 @keyframes auf{from{opacity:0;transform:translateY(16px)}}@media(prefers-reduced-motion:reduce){#spiel *{animation:none!important}}
 @media(max-width:800px){#zeig>img{height:26vh}#karten img{height:24vh}}
-</style></head><body>
+.logo{width:min(420px,80vw);cursor:pointer}
+#oben{display:grid;grid-template-columns:1fr auto 1fr;padding:1.6vh 3vw 0}#oben .logo{grid-column:2;width:min(46vw,56vh)}#dran{grid-column:3}
+#spiel.klein #oben .logo{width:min(26vw,30vh)}#spiel.faehrt .lg-b{animation-duration:.42s}#spiel.knall .logo{animation:knall .7s ease-out}@keyframes knall{18%{transform:scale(1.13);filter:drop-shadow(0 0 30px var(--typ,#ffd54a)) brightness(1.5)}}
+@media(max-width:800px){#oben{grid-template-columns:1fr auto}#oben .logo{grid-column:1;width:56vw}#dran{grid-column:2}}
+</style><link rel="stylesheet" href="../chaos/logo.css"></head><body>
 <main id="vor">
-  <h1>Chaos <span>Draft</span></h1>
+  <div class="logo" role="img" aria-label="Chaos Draft"></div>
   <section><h2>Wer spielt mit?</h2><div class="reihe" style="margin-bottom:14px"><button id="wen" aria-label="Ein Spieler weniger">−</button><b id="zahl"></b><button id="mehr" aria-label="Ein Spieler mehr">+</button></div><div class="namen" id="namen"></div></section>
   <section><h2>Packs auslosen</h2><p>Mach das ein paar Tage vor dem Event. Dann weißt du, welche Packs du packen musst. Jede Sorte kommt höchstens zweimal vor, und zu Chain Reaction ist immer ein Gegenstück der Combo dabei.</p>
     <div class="reihe" style="margin-top:14px"><button class="a" id="los">Packs auslosen</button><button id="kopie" hidden>Packliste kopieren</button></div><div class="liste" id="liste" style="margin-top:18px"></div></section>
   <section id="startbereich" hidden><h2>Los geht's</h2><p>Der Buzzer drückt Enter: einmal drücken startet das Band, es hält von selbst. Noch einmal drücken holt den Nächsten nach vorne. Rücktaste macht den letzten Zug rückgängig, F schaltet Vollbild ein, T schaltet den Ton um, Esc führt hierher zurück. Der Spielstand bleibt erhalten.</p>
     <div class="reihe" style="margin-top:14px"><button class="a" id="start">Event starten</button><button id="neu">Züge zurücksetzen</button></div></section>
 </main>
-<main id="spiel" hidden><div id="oben"><h1>Chaos <span>Draft</span></h1><div id="dran" aria-live="polite"></div></div><div id="mitte"></div><div id="unten"><span id="tipp"></span><span>Packs an der Wand: <strong id="rest"></strong></span></div></main>
+<main id="spiel" hidden><div id="oben"><div class="logo" role="img" aria-label="Chaos Draft"></div><div id="dran" aria-live="polite"></div></div><div id="mitte"></div><div id="unten"><span id="tipp"></span><span>Packs an der Wand: <strong id="rest"></strong></span></div></main>
 <main id="ende" hidden><h1>Packs <span>verteilt</span></h1><div class="tisch" id="tisch"></div><button id="zurueck">Zur Übersicht</button></main>
 <script src="../chaos/sorten.js"></script>
 <script type="module">
 import {bandFahren,bandAblegen} from "../chaos/band.js";
+import {logoZeigen} from "../chaos/logo.js";import {klang,wecken,stille,tonAn,tonSetzen} from "../chaos/klang.js";
 const $=i=>document.getElementById(i),esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const A=Object.fromEntries(SORTEN.map(s=>[s.b,s])),TITEL={themen:["Friedhof","Spielsteine"],block:["Ravnica","Innistrad"]},RUNDEN=3;
 let Z={n:8,namen:[],packs:[],zuege:[],ton:true};try{Z={...Z,...JSON.parse(localStorage.getItem("chaos-buzzer")||"{}")}}catch(e){}
@@ -69,7 +74,7 @@ function auslosen(){const alle=SORTEN.flatMap(s=>[s.b+"|1",s.b+"|2"]);let w=misc
 const uebrig=()=>{const r=[...Z.packs];for(const z of Z.zuege)r.splice(r.indexOf(z),1);return r};
 const nr=()=>Z.zuege.length,wer=k=>k%Z.n;
 const packText=p=>{const[b,n]=p.split("|");return A[b].t+" · Pack "+n+(TITEL[b]?" ("+TITEL[b][n-1]+")":"")};
-function vor(){phase="vor";$("vor").hidden=false;$("spiel").hidden=$("ende").hidden=true;$("zahl").textContent=Z.n+" Spieler";
+function vor(){phase="vor";stille();$("vor").hidden=false;$("spiel").hidden=$("ende").hidden=true;$("zahl").textContent=Z.n+" Spieler";
   $("namen").innerHTML=Array.from({length:Z.n},(_,i)=>`<label><b>${i+1}</b><input id="s${i}" value="${esc(Z.namen[i]||"")}" placeholder="Spieler ${i+1}" autocomplete="off" maxlength="18"></label>`).join("");
   const passt=Z.packs.length===Z.n*RUNDEN;$("kopie").hidden=$("startbereich").hidden=!passt;$("los").textContent=passt?"Neu auslosen":"Packs auslosen";sicher=0;
   const z={};if(passt)for(const p of Z.packs){const[b,n]=p.split("|");(z[b]=z[b]||[]).push(n)}
@@ -83,20 +88,22 @@ $("los").onclick=()=>{if(nr()&&!confirmKnopf($("los")))return;auslosen();vor()};
 $("neu").onclick=()=>{if(!confirmKnopf($("neu")))return;Z.zuege=[];merk();vor()};
 $("kopie").onclick=async()=>{const t="Chaos Draft, "+Z.packs.length+" Packs:\n"+Z.packs.map(p=>"- "+packText(p)).join("\n");try{await navigator.clipboard.writeText(t);$("kopie").textContent="Kopiert"}catch(e){$("kopie").textContent="Kopieren geht hier nicht"}setTimeout(()=>$("kopie").textContent="Packliste kopieren",1800)};
 $("start").onclick=()=>{$("start").blur();nr()>=Z.packs.length?ende():bereit()};$("zurueck").onclick=vor;
-let ac=null;const klick=(f=900,d=.03,v=.08)=>{if(!Z.ton)return;try{ac=ac||new AudioContext();const o=ac.createOscillator(),g=ac.createGain();o.type="triangle";o.frequency.value=f;g.gain.setValueAtTime(v,ac.currentTime);g.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+d);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}};
+document.querySelectorAll(".logo").forEach(l=>logoZeigen(l,()=>document.querySelectorAll(".logo").forEach(x=>x!==l&&logoZeigen(x))));
+const spielKl=(...k)=>$("spiel").className=k.join(" ");
 const breite=()=>Math.round(Math.min(innerWidth*.19,innerHeight*.33));
 function kopf(k=nr()){$("vor").hidden=$("ende").hidden=true;$("spiel").hidden=false;$("dran").innerHTML=`${esc(name(wer(k)))}<small>Pack ${Math.floor(k/Z.n)+1} von ${RUNDEN}</small>`;$("rest").textContent=uebrig().length}
 function buehne(){$("mitte").className="";$("mitte").innerHTML='<div class="bahn"><div class="fenster"></div><i class="rahmen"></i></div>';$("mitte").firstChild.style.setProperty("--b",breite()+"px");return $("mitte").firstChild}
-function bereit(){phase="bereit";kopf();const b=buehne(),w=breite();b.querySelector(".rahmen").style.opacity=.35;const l=misch(uebrig().map(p=>p.split("|")[0]));while(l.length<9)l.push(...l);
+function bereit(){phase="bereit";spielKl();kopf();const b=buehne(),w=breite();b.querySelector(".rahmen").style.opacity=.35;const l=misch(uebrig().map(p=>p.split("|")[0]));while(l.length<9)l.push(...l);
   b.querySelector(".fenster").innerHTML=`<div class="band-reihe" style="gap:22px;transform:translateX(-${w/2}px)">${l.slice(0,14).map(x=>`<img src="../chaos/${x}.jpg" alt="" style="width:${w}px">`).join("")}</div>`;$("tipp").textContent="Drück den Buzzer!"}
-async function fahr(){phase="faehrt";const r=uebrig(),p=r[Math.floor(Math.random()*r.length)],k=nr(),b=buehne(),s=p.split("|")[0];$("tipp").textContent="";
+async function fahr(){phase="faehrt";spielKl("faehrt");const r=uebrig(),p=r[Math.floor(Math.random()*r.length)],k=nr(),b=buehne(),s=p.split("|")[0];$("tipp").textContent="";
   // Gezogen wird vorher und gleich gespeichert: Auch ein Absturz ändert das Ergebnis nicht
   Z.zuege.push(p);merk();
-  await bandFahren(b.querySelector(".fenster"),r.map(x=>x.split("|")[0]),s,{pfad:"../chaos/",breite:breite(),abstand:22,dauer:7400+Math.random()*900,laenge:44+Math.floor(Math.random()*5),tick:t=>klick(700+500*t)});
-  if(phase!=="faehrt")return;b.classList.add("steht");[523,659,784].forEach((f,i)=>setTimeout(()=>klick(f,.5,.12),i*110));phase="steht";setTimeout(()=>phase==="steht"&&zeig(p,k),1300)}
+  const dauer=7400+Math.random()*900;$("spiel").style.setProperty("--typ",A[s].c);wecken();klang.buzzer(dauer/1000);
+  await bandFahren(b.querySelector(".fenster"),r.map(x=>x.split("|")[0]),s,{pfad:"../chaos/",breite:breite(),abstand:22,dauer,laenge:44+Math.floor(Math.random()*5),tick:klang.tick});
+  if(phase!=="faehrt")return;b.classList.add("steht");klang.halt();spielKl("knall");phase="steht";setTimeout(()=>phase==="steht"&&zeig(p,k),1300)}
 async function zeig(p,k){const s=A[p.split("|")[0]],b=$("mitte").querySelector(".bahn");
-  await bandAblegen(b,()=>{$("mitte").classList.add("abgelegt");$("mitte").insertAdjacentHTML("beforeend",`<div id="zeig"><img src="../chaos/${s.b}.jpg" alt=""><div class="info"><b style="color:${s.c}">${esc(s.t)}</b><p>${esc(s.i)}</p></div><div id="karten">${s.h.map(([n,u])=>`<figure><img src="${u}" alt="${esc(n)}" onerror="this.parentNode.remove()">könnte drin sein</figure>`).join("")}</div></div>`);return $("zeig").firstElementChild});
-  if(phase!=="steht")return;phase="zeig";kopf(k);$("mitte").classList.add("gelandet");
+  klang.runter(.78);await bandAblegen(b,()=>{spielKl("klein");$("mitte").classList.add("abgelegt");$("mitte").insertAdjacentHTML("beforeend",`<div id="zeig"><img src="../chaos/${s.b}.jpg" alt=""><div class="info"><b style="color:${s.c}">${esc(s.t)}</b><p>${esc(s.i)}</p></div><div id="karten">${s.h.map(([n,u])=>`<figure><img src="${u}" alt="${esc(n)}" onerror="this.parentNode.remove()">könnte drin sein</figure>`).join("")}</div></div>`);return $("zeig").firstElementChild});
+  if(phase!=="steht")return;phase="zeig";kopf(k);$("mitte").classList.add("gelandet");s.h.forEach((_,i)=>setTimeout(()=>phase==="zeig"&&klang.karte(i),450+i*250));
   $("tipp").textContent=nr()>=Z.packs.length?"Buzzer drücken: alle Packs zeigen":"Buzzer drücken: "+name(wer(nr()))+" ist dran"}
 function ende(){phase="ende";$("vor").hidden=$("spiel").hidden=true;$("ende").hidden=false;$("tisch").innerHTML=Array.from({length:Z.n},(_,i)=>`<section><h2>${esc(name(i))}</h2><div>${Z.zuege.filter((_,k)=>wer(k)===i).map(p=>`<img src="../chaos/${p.split("|")[0]}.jpg" alt="${esc(A[p.split("|")[0]].t)}">`).join("")}</div></section>`).join("")}
 function buzzer(){if(phase==="bereit")fahr();else if(phase==="zeig")nr()>=Z.packs.length?ende():bereit()}
@@ -104,7 +111,8 @@ addEventListener("keydown",e=>{if(phase==="vor")return;if(e.key==="Enter"||e.key
   else if(e.key==="Backspace"&&phase!=="faehrt"&&phase!=="steht"&&nr()){e.preventDefault();Z.zuege.pop();merk();bereit()}
   else if(e.key==="Escape"&&phase!=="faehrt")vor();
   else if(/^f$/i.test(e.key))document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().catch(()=>{});
-  else if(/^t$/i.test(e.key)){Z.ton=!Z.ton;merk();$("tipp").textContent=Z.ton?"Ton an":"Ton aus"}});
+  else if(/^t$/i.test(e.key)){tonSetzen(!tonAn());$("tipp").textContent=tonAn()?"Ton an":"Ton aus"}
+  else if(/^l$/i.test(e.key))$("oben").querySelector(".logo").click()});
 $("spiel").onclick=buzzer;
 for(const s of SORTEN){new Image().src=`../chaos/${s.b}.jpg`}
 vor();
