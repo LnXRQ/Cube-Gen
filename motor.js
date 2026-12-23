@@ -15,8 +15,46 @@ sys.modules["sqlite3"] = s
 sys.path.insert(0, "/app")
 from cubegen import draft, handy
 
+def _packs_ziehen(p, spieler, runden, rnd):
+    """Chaos Draft: feste Packs. Zieht so viele wie nötig, jede Sorte höchstens zweimal. Ist ein Chain-Reaction-Pack
+    dabei, kommt auch ein Pack mit dem Gegenstück der Combo mit. Jeder Spieler bekommt möglichst verschiedene Sorten."""
+    alle, n = p["packs"], spieler * runden
+    if n > len(alle):
+        raise ValueError(f"Es gibt {len(alle)} Packs, für {spieler} Spieler mit je {runden} Packs braucht es {n}.")
+    wahl = rnd.sample(range(len(alle)), n)
+    gegen = {("Chain Reaction", 1): [("Block", 2), ("Forbidden", 1)], ("Chain Reaction", 2): [("Forbidden", 2)]}
+    art = lambda i: (alle[i]["t"], alle[i]["n"])
+    fest = set()
+    for i in list(wahl):
+        moeglich = gegen.get(art(i))
+        if not moeglich:
+            continue
+        fest.add(i)
+        da = [j for j in wahl if art(j) in moeglich]
+        if da:
+            fest.add(da[0]); continue
+        neu = next(j for j in range(len(alle)) if art(j) in moeglich)
+        raus = [j for j in wahl if j not in fest and art(j) not in gegen]
+        if raus:
+            wahl[wahl.index(rnd.choice(raus))] = neu; fest.add(neu)
+    for _ in range(300):
+        rnd.shuffle(wahl)
+        if all(len({alle[wahl[r * spieler + s]]["t"] for r in range(runden)}) == runden for s in range(spieler)):
+            break
+    return [[alle[wahl[r * spieler + s]] for s in range(spieler)] for r in range(runden)]
+
+def _booster(z):
+    """Welches Pack hältst du gerade in der Hand? (Nach dem Weitergeben ist es das eines anderen.)"""
+    packs = z.get("chaos")
+    if not packs or z["fertig"]:
+        return None
+    n, i = z["spieler"], z["pick"]
+    von = (-i if z["runde"] % 2 == 0 else i) % n
+    b = packs[z["runde"]][von]
+    return {**b, "eigen": i == 0, "alle": sorted({x["b"] for r in packs for x in r})}
+
 def _aus(z, **extra):
-    return json.dumps({"z": json.dumps(z, ensure_ascii=False), "a": draft.ansicht(z), **extra}, ensure_ascii=False)
+    return json.dumps({"z": json.dumps(z, ensure_ascii=False), "a": {**draft.ansicht(z), "booster": _booster(z)}, **extra}, ensure_ascii=False)
 
 BESTAND = None      # alle Karten der App, einmal je Sitzung geladen
 
@@ -68,6 +106,20 @@ def aufruf(op, roh):
         spieler = max(2, min(12, int(t.get("spieler") or p.get("spieler") or 8)))
         runden = max(1, min(6, int(t.get("runden") or p.get("runden") or 3)))
         groesse = max(5, min(30, int(t.get("groesse") or p.get("groesse") or 15)))
+        if p.get("packs"):
+            seed = int(t.get("seed") or random.randrange(1, 10 ** 9))
+            gezogen = _packs_ziehen(p, spieler, runden, random.Random(seed))
+            groesse = min(len(x["k"]) for r in gezogen for x in r)
+            normal = draft._pakete
+            draft._pakete = lambda *a, **k: [[list(x["k"]) for x in r] for r in gezogen]
+            try:
+                z = draft._neu_zustand(karten, p["name"], p["format"], "handy:" + str(p.get("id") or ""), spieler, runden, groesse,
+                                       seed, picks=max(1, min(3, int(t.get("picks") or 1))), bot_stufe=t.get("bots") or "normal")
+            finally:
+                draft._pakete = normal
+            z["chaos"] = [[{f: x[f] for f in ("t", "n", "u", "b", "c", "i")} for x in r] for r in gezogen]
+            z["handy"] = True
+            return _aus(z)
         while spieler * runden * groesse > len(karten) and groesse > 8:
             groesse -= 1
         picks = max(1, min(3, int(t.get("picks") or draft.standard_picks(p["format"], groesse))))

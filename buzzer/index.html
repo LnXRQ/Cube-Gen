@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chaos Draft Buzzer</title><link rel="icon" type="image/png" href="../icons/icon-192.png">
+<style>
+@font-face{font-family:Barlow;font-weight:500;src:url(../fonts/barlow-500.woff2)}@font-face{font-family:Barlow;font-weight:800;src:url(../fonts/barlow-800.woff2)}
+:root{--bg:#0b1034;--feld:#18215a;--ink:#f1f4ff;--leise:#bcc6ef;--rosa:#ff6b86;--eis:#85e0f0;--gold:#ffd54a;color-scheme:dark}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{height:100%;margin:0}body{background:var(--bg);color:var(--ink);font:500 18px/1.4 Barlow,system-ui,sans-serif;overflow-x:hidden}
+button,input{font:inherit;color:inherit}button{min-height:46px;padding:8px 18px;border:0;border-radius:8px;background:var(--feld);cursor:pointer;font-weight:800}
+button.a{background:var(--gold);color:#241a00}:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+h1{font-weight:800;font-size:clamp(38px,6vw,76px);line-height:1;margin:0;color:var(--rosa);text-shadow:0 0 22px rgba(255,107,134,.55)}h1 span{color:var(--eis);text-shadow:0 0 18px rgba(133,224,240,.5)}
+h2{font-weight:800;font-size:26px;margin:0 0 10px}
+#vor{max-width:1150px;margin:auto;padding:32px 20px 60px;display:grid;gap:28px}
+#vor p{margin:0;max-width:65ch;color:var(--leise)}
+.namen{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}.namen label{display:flex;gap:10px;align-items:center}
+.namen input{flex:1;min-width:0;min-height:46px;padding:8px 12px;border:0;border-radius:8px;background:var(--feld)}
+.reihe{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.liste{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:14px}.liste figure{margin:0;text-align:center;font-weight:800}.liste img{width:100%;border-radius:8px;display:block;margin-bottom:6px}
+.liste small{display:block;font-weight:500;color:var(--leise)}
+#spiel{height:100%;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr auto;overflow:hidden}
+#oben{display:flex;justify-content:space-between;align-items:center;gap:20px;padding:2.2vh 3vw 0}#oben h1{font-size:min(5.4vw,8vh)}
+#dran{text-align:right;font-size:min(2.6vw,4vh);font-weight:800;line-height:1.15}#dran small{display:block;font-weight:500;color:var(--leise);font-size:.62em}
+#mitte{min-width:0;display:flex;flex-direction:column;justify-content:center;gap:2vh;min-height:0;position:relative}
+.bahn{position:relative;border-block:3px solid var(--eis);box-shadow:0 0 18px rgba(133,224,240,.35);padding:3.2vh 0}
+.fenster{overflow:hidden}.band-reihe{display:flex;width:max-content;will-change:transform}.band-reihe img{display:block;flex:none;aspect-ratio:480/760;border-radius:12px}
+.rahmen{position:absolute;left:50%;top:1.2vh;bottom:1.2vh;width:calc(var(--b) + 32px);transform:translateX(-50%);border:6px solid var(--gold);border-radius:24px;box-shadow:0 0 34px rgba(255,213,74,.65);pointer-events:none}
+.steht .band-reihe img:not(.treffer){opacity:.28;transition:opacity .4s}
+#zeig{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:3vw;align-items:center;padding:0 4vw}#zeig>img{height:62vh;border-radius:16px;border:5px solid var(--gold);box-shadow:0 0 40px rgba(255,213,74,.5)}
+#zeig b{display:block;font-size:min(4.3vw,9vh);line-height:1.02;font-weight:800}#zeig p{font-size:min(2.1vw,3.6vh);margin:2vh 0 0;max-width:30ch}
+#karten{display:flex;gap:1.4vw}#karten figure{margin:0;text-align:center;font-size:min(1.3vw,2.4vh);color:var(--leise)}#karten img{height:36vh;border-radius:4.5%/3.2%;display:block;margin-bottom:1vh}
+#unten{padding:0 3vw 2.4vh;display:flex;justify-content:space-between;align-items:end;gap:20px;color:var(--leise);font-size:min(1.6vw,2.8vh)}#unten strong{color:var(--gold);font-size:1.35em}
+#tipp{font-weight:800;color:var(--ink)}
+#ende{max-width:1250px;margin:auto;padding:32px 20px 60px}.tisch{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:22px;margin:24px 0}.tisch div{display:flex;gap:8px}.tisch img{width:31%;border-radius:7px}
+@media(max-width:800px){#zeig{grid-template-columns:auto 1fr;padding:0 16px}#zeig>img{height:34vh}#karten{grid-column:1/-1;justify-content:center}#karten img{height:26vh}#zeig b{font-size:34px}#zeig p,#unten,#dran{font-size:16px}#oben h1{font-size:30px}#karten figure{font-size:13px}}
+</style></head><body>
+<main id="vor">
+  <h1>Chaos <span>Draft</span></h1>
+  <section><h2>Wer spielt mit?</h2><div class="reihe" style="margin-bottom:14px"><button id="wen" aria-label="Ein Spieler weniger">−</button><b id="zahl"></b><button id="mehr" aria-label="Ein Spieler mehr">+</button></div><div class="namen" id="namen"></div></section>
+  <section><h2>Packs auslosen</h2><p>Mach das ein paar Tage vor dem Event. Dann weißt du, welche Packs du packen musst. Jede Sorte kommt höchstens zweimal vor, und zu Chain Reaction ist immer ein Gegenstück der Combo dabei.</p>
+    <div class="reihe" style="margin-top:14px"><button class="a" id="los">Packs auslosen</button><button id="kopie" hidden>Packliste kopieren</button></div><div class="liste" id="liste" style="margin-top:18px"></div></section>
+  <section id="startbereich" hidden><h2>Los geht's</h2><p>Der Buzzer drückt Enter: einmal drücken startet das Band, es hält von selbst. Noch einmal drücken holt den Nächsten nach vorne. Rücktaste macht den letzten Zug rückgängig, F schaltet Vollbild ein, T schaltet den Ton um, Esc führt hierher zurück. Der Spielstand bleibt erhalten.</p>
+    <div class="reihe" style="margin-top:14px"><button class="a" id="start">Event starten</button><button id="neu">Züge zurücksetzen</button></div></section>
+</main>
+<main id="spiel" hidden><div id="oben"><h1>Chaos <span>Draft</span></h1><div id="dran" aria-live="polite"></div></div><div id="mitte"></div><div id="unten"><span id="tipp"></span><span>Packs an der Wand: <strong id="rest"></strong></span></div></main>
+<main id="ende" hidden><h1>Packs <span>verteilt</span></h1><div class="tisch" id="tisch"></div><button id="zurueck">Zur Übersicht</button></main>
+<script src="../chaos/sorten.js"></script>
+<script type="module">
+import {bandFahren} from "../chaos/band.js";
+const $=i=>document.getElementById(i),esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const A=Object.fromEntries(SORTEN.map(s=>[s.b,s])),TITEL={themen:["Friedhof","Spielsteine"],block:["Ravnica","Innistrad"]},RUNDEN=3;
+let Z={n:8,namen:[],packs:[],zuege:[],ton:true};try{Z={...Z,...JSON.parse(localStorage.getItem("chaos-buzzer")||"{}")}}catch(e){}
+const merk=()=>{try{localStorage.setItem("chaos-buzzer",JSON.stringify(Z))}catch(e){}};
+const name=i=>(Z.namen[i]||"").trim()||"Spieler "+(i+1);
+const misch=l=>{for(let i=l.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[l[i],l[j]]=[l[j],l[i]]}return l};
+let phase="vor",sicher=0;
+// Packs: "sorte|1" oder "sorte|2". Dieselbe Regel wie in der App.
+function auslosen(){const alle=SORTEN.flatMap(s=>[s.b+"|1",s.b+"|2"]);let w=misch([...alle]).slice(0,Z.n*RUNDEN);
+  const gegen={"chain|1":["block|2","forbidden|1"],"chain|2":["forbidden|2"]},fest=new Set();
+  for(const p of [...w])if(gegen[p]){fest.add(p);const da=w.find(x=>gegen[p].includes(x));if(da){fest.add(da);continue}
+    const frei=misch(w.filter(x=>!fest.has(x)&&!gegen[x]));if(frei.length){w[w.indexOf(frei[0])]=gegen[p][0];fest.add(gegen[p][0])}}
+  Z.packs=w.sort((a,b)=>alle.indexOf(a)-alle.indexOf(b));Z.zuege=[];merk()}
+const uebrig=()=>{const r=[...Z.packs];for(const z of Z.zuege)r.splice(r.indexOf(z),1);return r};
+const nr=()=>Z.zuege.length,wer=k=>k%Z.n;
+const packText=p=>{const[b,n]=p.split("|");return A[b].t+" · Pack "+n+(TITEL[b]?" ("+TITEL[b][n-1]+")":"")};
+function vor(){phase="vor";$("vor").hidden=false;$("spiel").hidden=$("ende").hidden=true;$("zahl").textContent=Z.n+" Spieler";
+  $("namen").innerHTML=Array.from({length:Z.n},(_,i)=>`<label><b>${i+1}</b><input id="s${i}" value="${esc(Z.namen[i]||"")}" placeholder="Spieler ${i+1}" autocomplete="off" maxlength="18"></label>`).join("");
+  const passt=Z.packs.length===Z.n*RUNDEN;$("kopie").hidden=$("startbereich").hidden=!passt;$("los").textContent=passt?"Neu auslosen":"Packs auslosen";sicher=0;
+  const z={};if(passt)for(const p of Z.packs){const[b,n]=p.split("|");(z[b]=z[b]||[]).push(n)}
+  $("liste").innerHTML=Object.entries(z).map(([b,l])=>`<figure><img src="../chaos/${b}.jpg" alt="${esc(A[b].t)}">Pack ${l.join(" und ")}</figure>`).join("");
+  $("start").textContent=nr()?nr()>=Z.packs.length?"Ergebnis zeigen":"Event fortsetzen":"Event starten";$("neu").hidden=!nr()}
+$("namen").oninput=e=>{Z.namen[+e.target.id.slice(1)]=e.target.value;merk()};
+const aendern=d=>{if(nr()&&!confirmKnopf($("los")))return;Z.n=Math.max(2,Math.min(12,Z.n+d));Z.packs=[];Z.zuege=[];merk();vor()};
+function confirmKnopf(k){if(Date.now()-sicher<4000)return true;sicher=Date.now();const t=k.textContent;k.textContent="Es sind schon Packs gezogen. Nochmal drücken löscht sie";setTimeout(()=>{if(phase==="vor")k.textContent=t},4000);return false}
+$("wen").onclick=()=>aendern(-1);$("mehr").onclick=()=>aendern(1);
+$("los").onclick=()=>{if(nr()&&!confirmKnopf($("los")))return;auslosen();vor()};
+$("neu").onclick=()=>{if(!confirmKnopf($("neu")))return;Z.zuege=[];merk();vor()};
+$("kopie").onclick=async()=>{const t="Chaos Draft, "+Z.packs.length+" Packs:\n"+Z.packs.map(p=>"- "+packText(p)).join("\n");try{await navigator.clipboard.writeText(t);$("kopie").textContent="Kopiert"}catch(e){$("kopie").textContent="Kopieren geht hier nicht"}setTimeout(()=>$("kopie").textContent="Packliste kopieren",1800)};
+$("start").onclick=()=>{$("start").blur();nr()>=Z.packs.length?ende():bereit()};$("zurueck").onclick=vor;
+let ac=null;const klick=(f=900,d=.03,v=.08)=>{if(!Z.ton)return;try{ac=ac||new AudioContext();const o=ac.createOscillator(),g=ac.createGain();o.type="triangle";o.frequency.value=f;g.gain.setValueAtTime(v,ac.currentTime);g.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+d);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}};
+const breite=()=>Math.round(Math.min(innerWidth*.19,innerHeight*.33));
+function kopf(k=nr()){$("vor").hidden=$("ende").hidden=true;$("spiel").hidden=false;$("dran").innerHTML=`${esc(name(wer(k)))}<small>Pack ${Math.floor(k/Z.n)+1} von ${RUNDEN}</small>`;$("rest").textContent=uebrig().length}
+function buehne(){$("mitte").innerHTML='<div class="bahn"><div class="fenster"></div><i class="rahmen"></i></div>';$("mitte").firstChild.style.setProperty("--b",breite()+"px");return $("mitte").firstChild}
+function bereit(){phase="bereit";kopf();const b=buehne(),w=breite();b.querySelector(".rahmen").style.opacity=.35;const l=misch(uebrig().map(p=>p.split("|")[0]));while(l.length<9)l.push(...l);
+  b.querySelector(".fenster").innerHTML=`<div class="band-reihe" style="gap:22px;transform:translateX(-${w/2}px)">${l.slice(0,14).map(x=>`<img src="../chaos/${x}.jpg" alt="" style="width:${w}px">`).join("")}</div>`;$("tipp").textContent="Drück den Buzzer!"}
+async function fahr(){phase="faehrt";const r=uebrig(),p=r[Math.floor(Math.random()*r.length)],k=nr(),b=buehne(),s=p.split("|")[0];$("tipp").textContent="";
+  // Gezogen wird vorher und gleich gespeichert: Auch ein Absturz ändert das Ergebnis nicht
+  Z.zuege.push(p);merk();
+  await bandFahren(b.querySelector(".fenster"),r.map(x=>x.split("|")[0]),s,{pfad:"../chaos/",breite:breite(),abstand:22,dauer:6000+Math.random()*1800,laenge:44+Math.floor(Math.random()*12),tick:t=>klick(700+500*t)});
+  if(phase!=="faehrt")return;b.classList.add("steht");[523,659,784].forEach((f,i)=>setTimeout(()=>klick(f,.5,.12),i*110));phase="steht";setTimeout(()=>phase==="steht"&&zeig(p,k),1300)}
+function zeig(p,k){phase="zeig";const s=A[p.split("|")[0]];kopf(k);$("mitte").innerHTML=`<div id="zeig"><img src="../chaos/${s.b}.jpg" alt=""><div><b style="color:${s.c}">${esc(s.t)}</b><p>${esc(s.i)}</p></div><div id="karten">${s.h.map(([n,u])=>`<figure><img src="${u}" alt="${esc(n)}" onerror="this.parentNode.remove()">könnte drin sein</figure>`).join("")}</div></div>`;
+  $("tipp").textContent=nr()>=Z.packs.length?"Buzzer drücken: alle Packs zeigen":"Buzzer drücken: "+name(wer(nr()))+" ist dran"}
+function ende(){phase="ende";$("vor").hidden=$("spiel").hidden=true;$("ende").hidden=false;$("tisch").innerHTML=Array.from({length:Z.n},(_,i)=>`<section><h2>${esc(name(i))}</h2><div>${Z.zuege.filter((_,k)=>wer(k)===i).map(p=>`<img src="../chaos/${p.split("|")[0]}.jpg" alt="${esc(A[p.split("|")[0]].t)}">`).join("")}</div></section>`).join("")}
+function buzzer(){if(phase==="bereit")fahr();else if(phase==="zeig")nr()>=Z.packs.length?ende():bereit()}
+addEventListener("keydown",e=>{if(phase==="vor")return;if(e.key==="Enter"||e.key===" "){e.preventDefault();if(!e.repeat)buzzer()}
+  else if(e.key==="Backspace"&&phase!=="faehrt"&&phase!=="steht"&&nr()){e.preventDefault();Z.zuege.pop();merk();bereit()}
+  else if(e.key==="Escape"&&phase!=="faehrt")vor();
+  else if(/^f$/i.test(e.key))document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().catch(()=>{});
+  else if(/^t$/i.test(e.key)){Z.ton=!Z.ton;merk();$("tipp").textContent=Z.ton?"Ton an":"Ton aus"}});
+$("spiel").onclick=buzzer;
+for(const s of SORTEN){new Image().src=`../chaos/${s.b}.jpg`}
+vor();
+</script></body></html>

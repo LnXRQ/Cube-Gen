@@ -4,6 +4,7 @@ const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
 const pause = ms => new Promise(r => setTimeout(r, ms));
+import {bandFahren} from "./chaos/band.js";
 const SCRYFALL = "https://api.scryfall.com";
 const BILDER = "karten-bilder-v1";
 const FARBEN = {W: "var(--W)", U: "var(--U)", B: "var(--B)", R: "var(--R)", G: "var(--G)"};
@@ -127,7 +128,7 @@ async function ladeAlles() {
   if (!S.cubes.some(c => c.id === S.wahl)) S.wahl = (S.cubes[0] || {}).id || null;
 }
 function cubeInfo(c) {
-  const fmt = c.format === "commander" ? "Commander" : "Vintage";
+  const fmt = c.packs ? `${c.packs.length} Packs` : c.format === "commander" ? "Commander" : "Vintage";
   const l = S.laedt.get(c.id);
   if (l) return `${esc(l.text)}<span class="balken"><i style="width:${Math.round(100 * l.wert / Math.max(1, l.gesamt))}%"></i></span>`;
   const b = c.bilder || {};
@@ -179,6 +180,7 @@ addEventListener("online", zeichneNetz); addEventListener("offline", zeichneNetz
 $("#cube_wischen").onclick = () => {
   const c = S.cubes.find(x => x.id === S.wahl);
   if (!c) return hinweis("Lade zuerst einen Cube – dann kannst du Karten für ihn wischen.", 4000);
+  if (c.packs) return hinweis("Beim Chaos Draft liegen die Karten fest in ihren Packs. Wischen geht nur bei den anderen Cubes.", 4500);
   if ((S.laedt.get(c.id) || {}).art === "daten") return hinweis("Der Cube lädt noch – gleich geht's.");
   oeffneWahl(c);
 };
@@ -214,7 +216,8 @@ function cubeMenue(c) {
     <button type="button" class="quelle" id="m_druck">${ICON.datei}<span><b>Druck- und Sortierliste</b><small>was du drucken musst und was aus der Kiste rausgeht</small></span></button>
     <button type="button" class="quelle" id="m_bilder">${ICON.laden}<span><b>${S.laedt.has(c.id) ? "Laden neu starten" : "Bilder laden"}</b><small>${S.laedt.has(c.id) ? "falls es hängt – fertige Bilder bleiben" : "im WLAN, danach offline"}</small></span></button>
     <button type="button" class="quelle" id="m_weg">${ICON.weg}<span><b>Vom iPhone löschen</b><small>deine Drafts bleiben</small></span></button>`);
-  box.querySelector("#m_liste").onclick = () => listeBlatt(c);
+  box.querySelector("#m_liste").onclick = () => c.packs ? chaosBlatt(c) : listeBlatt(c);
+  if (c.packs) box.querySelector("#m_liste small").textContent = "alle 18 Sorten mit ihren zwei Packs, Karte antippen zeigt das Bild";
   box.querySelector("#m_druck").onclick = () => druckBlatt(c);
   box.querySelector("#m_bilder").onclick = () => { blattZu(); bilderLaden(c); };
   let sicher = false;
@@ -330,7 +333,7 @@ async function aufnehmen(p) {
     if (!karten.length) throw new Error("Der Cube enthält keine Karten.");
     const c = {id, name: p.name, format: p.format, karten, syn: p.syn || {}, themen: p.themen || [], staemme: p.staemme || [],
       archetypen: p.archetypen || {}, mono: p.mono !== false, spieler: p.spieler || 8, runden: p.runden || 3,
-      groesse: p.groesse || (p.format === "commander" ? 20 : 15), quelle: p.quelle || "", zeit: p.zeit || Date.now() / 1000,
+      groesse: p.groesse || (p.format === "commander" ? 20 : 15), packs: p.packs || null, quelle: p.quelle || "", zeit: p.zeit || Date.now() / 1000,
       zeit_geladen: Date.now(), bilder: {da: 0, gesamt: 0}};
     await lege("cubes", c);
     if (!aktiv()) return;
@@ -972,6 +975,29 @@ function standardProBooster(hat, booster, groesse, format) {
   return Object.fromEntries(FACH_NAME.map(([f], i) => [f, n[i]]));
 }
 
+// Chaos Draft: jede Sorte mit ihren zwei Packs, Karte antippen zeigt sie groß
+function chaosBlatt(c) {
+  const byId = Object.fromEntries(c.karten.map(k => [k.id, k])), sorten = [...new Set(c.packs.map(p => p.t))];
+  const farbe = Object.fromEntries(W_FARBEN);
+  let akt = 0;
+  const box = blatt(`<h2>Chaos Draft</h2><p class="klein-text">${sorten.length} Sorten mit je zwei Packs. Tipp auf eine Sorte, dann auf eine Karte, dann siehst du sie groß.</p>
+    <div class="ch-sorten">${sorten.map((t, i) => { const p = c.packs.find(x => x.t === t); return `<button type="button" data-s="${i}" aria-label="${esc(t)}"><img src="chaos/${esc(p.b)}.jpg" alt="" loading="lazy"></button>`; }).join("")}</div>
+    <div id="ch_inhalt"></div><button type="button" class="gross" id="ch_kopie">Packliste kopieren</button>`);
+  const reihe = Object.keys(farbe), fach = k => fachVon(k, c.format);
+  const zeichne = () => {
+    box.querySelectorAll("[data-s]").forEach((b, i) => b.setAttribute("aria-pressed", i === akt));
+    const p = c.packs.filter(x => x.t === sorten[akt]);
+    box.querySelector("#ch_inhalt").innerHTML = `<h3 style="color:${esc(p[0].c)}">${esc(p[0].t)}</h3><p class="klein-text">${esc(p[0].i)}</p>` + p.map(x =>
+      `<p class="abschnitt">Pack ${x.n}${x.u ? " · " + esc(x.u) : ""}</p><div class="raster">${x.k.map(i => byId[i]).filter(Boolean).sort((a, b) => reihe.indexOf(fach(a)) - reihe.indexOf(fach(b))).map(k => karteHtml(k)).join("")}</div>`).join("");
+  };
+  box.querySelector(".ch-sorten").onclick = ev => { const b = ev.target.closest("[data-s]"); if (b) { akt = +b.dataset.s; zeichne(); } };
+  box.querySelector("#ch_inhalt").onclick = ev => { const e = ev.target.closest(".karte"); if (e) zoom(byId[e.dataset.id]); };
+  box.querySelector("#ch_kopie").onclick = async () => {
+    const text = c.packs.map(p => `${p.t} · Pack ${p.n}${p.u ? " (" + p.u + ")" : ""}\n` + p.k.map(i => "1 " + vorne((byId[i] || {}).name || "?")).join("\n")).join("\n\n");
+    try { await navigator.clipboard.writeText(text); hinweis("Packliste kopiert."); } catch (e) { hinweis("Kopieren geht hier nicht.", 4000); }
+  };
+  zeichne();
+}
 function listeBlatt(c) {
   const gruppen = {};
   for (const k of c.karten) { const f = fachVon(k, c.format); (gruppen[f] = gruppen[f] || []).push(k); }
@@ -1116,12 +1142,14 @@ $("#los").onclick = () => {
 };
 const BOTS = [["leicht", "Leicht"], ["normal", "Normal"], ["stark", "Stark"], ["gemischt", "Gemischt"]];
 function zeichneTisch(c) {
+  if (c.packs) { T.groesse = 15; while (T.spieler * T.runden > c.packs.length) T.spieler > 8 ? T.spieler-- : T.runden--; }
   const benoetigt = T.spieler * T.runden * T.groesse;
   const box = blatt(`<h2>${esc(c.name)}</h2>
-    ${[["spieler", "Spieler", v => `${v} (du + ${v - 1})`], ["runden", "Booster", v => `${v} je Spieler`], ["groesse", "Karten", v => `${v} je Booster`], ["picks", "Picks", v => v === 2 ? "2 auf einmal" : "1"]].map(([f, l, t]) =>
+    ${[["spieler", "Spieler", v => `${v} (du + ${v - 1})`], ["runden", "Booster", v => `${v} je Spieler`], ["groesse", "Karten", v => `${v} je Booster`], ["picks", "Picks", v => v === 2 ? "2 auf einmal" : "1"]].filter(([f]) => !(c.packs && f === "groesse")).map(([f, l, t]) =>
       `<div class="zeile"><span>${l}</span><span class="stepper"><button type="button" data-f="${f}" data-r="-1" aria-label="weniger">−</button><output>${t(T[f])}</output><button type="button" data-f="${f}" data-r="1" aria-label="mehr">+</button></span></div>`).join("")}
     <div class="feld"><label>Bots</label><div class="segmente">${BOTS.map(([v, t]) => `<button type="button" data-bots="${v}" aria-pressed="${T.bots === v}">${t}</button>`).join("")}</div></div>
     ${benoetigt > c.karten.length ? `<p class="klein-text">Der Cube hat ${c.karten.length} Karten – die Booster werden etwas kleiner.</p>` : ""}
+    ${c.packs ? `<p class="klein-text">Aus ${c.packs.length} Packs zieht der Zufall ${T.spieler * T.runden}, jede Sorte höchstens zweimal. Ist Chain Reaction dabei, steckt auch das Gegenstück der Combo irgendwo.</p>` : ""}
     <button type="button" class="gross" id="t_los">${motorBereit ? "Los" : "Los (Motor startet …)"}</button>`);
   const grenzen = {spieler: [2, 12], runden: [1, 5], groesse: [8, 20], picks: [1, 2]};
   box.querySelectorAll("[data-f]").forEach(b => b.onclick = () => {
@@ -1172,7 +1200,11 @@ function zeichneDraft(neu) {
   $("#d_pool_zahl").textContent = a.pool.length;
   $("#d_paket").innerHTML = a.paket.map(k => karteHtml(k, S.auswahl.includes(k.id) ? "an" : "")).join("");
   if (neu) $("#d_paket").scrollTop = 0;
+  const b = a.booster, zeile = $("#d_booster");
+  zeile.hidden = !b;
+  if (b) { zeile.style.color = b.c; zeile.textContent = b.t + (b.u ? " · " + b.u : ""); }
   zeichneWahl();
+  if (b && b.eigen && neu) chaosBand(b);
 }
 function zeichneWahl() {
   const a = S.a;
@@ -1205,6 +1237,22 @@ $("#d_paket").addEventListener("click", ev => {
 lupe($("#d_paket"), id => S.a.paket.find(k => k.id === id));
 $("#d_nehmen").onclick = () => nimm();
 $("#d_auto").onclick = () => nimm(true);
+// Chaos Draft: vor jeder Runde fährt das Booster-Band und hält auf deinem Pack
+function chaosBand(b) {
+  const box = $("#band");
+  box.innerHTML = `<p class="band-titel">Pack ${S.a.runde + 1} von ${S.a.runden}</p><div class="band-bahn"><div class="band-fenster"></div><i class="band-rahmen"></i></div>
+    <div class="band-text"></div><button type="button" class="gross" id="band_auf" hidden>Pack öffnen</button>`;
+  box.hidden = false;
+  const fenster = box.querySelector(".band-fenster"), breite = Math.min(170, Math.round(innerWidth * .42));
+  box.style.setProperty("--pack", breite + "px");
+  box.onclick = () => fenster.bandSchluss && fenster.bandSchluss();
+  bandFahren(fenster, b.alle, b.b, {breite, dauer: 4600}).then(() => {
+    box.classList.add("steht");
+    box.querySelector(".band-text").innerHTML = `<b style="color:${esc(b.c)}">${esc(b.t)}</b>${b.u ? `<span>${esc(b.u)}</span>` : ""}<p>${esc(b.i)}</p>`;
+    const k = box.querySelector("#band_auf"); k.hidden = false;
+    k.onclick = ev => { ev.stopPropagation(); box.hidden = true; box.classList.remove("steht"); box.innerHTML = ""; };
+  });
+}
 let sperre = false;
 async function nimm(auto = false) {
   if (sperre || !S.a || S.a.fertig) return;
