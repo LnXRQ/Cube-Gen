@@ -1011,7 +1011,8 @@ function chaosBlatt(c) {
   let akt = 0, nr = chaosWahl(c, sorten[0])[0] || 1;
   const box = blatt(`<h2>Packs aussuchen</h2><p class="klein-text">Jede Sorte hat vier Vorschläge. Zwei davon kommen in den Draft.</p>
     <div class="ch-sorten">${sorten.map((t, i) => { const p = c.packs.find(x => x.t === t); return `<button type="button" data-s="${i}" aria-label="${esc(t)}"><img src="chaos/${esc(p.b)}.jpg" alt="" loading="lazy"><i></i></button>`; }).join("")}</div>
-    <div id="ch_inhalt"></div><button type="button" class="quelle" id="ch_druck">${ICON.datei}<span><b>Druckliste</b><small>alle Karten deiner gewählten Packs, mit passender Ausgabe</small></span></button>
+    <div id="ch_inhalt"></div><button type="button" class="quelle" id="ch_wahl_kopie">${ICON.liste}<span><b>Meine Auswahl kopieren</b><small>nur die Pack-Nummern, zum Einfügen im Chat mit Claude</small></span></button>
+    <button type="button" class="quelle" id="ch_druck">${ICON.datei}<span><b>Druckliste</b><small>alle Karten deiner gewählten Packs, mit passender Ausgabe</small></span></button>
     <button type="button" class="quelle" id="ch_kopie">${ICON.liste}<span><b>Packliste kopieren</b><small>welche Karten in welches Pack kommen</small></span></button>`);
   const zeichne = () => {
     box.querySelectorAll("[data-s]").forEach((b, i) => {
@@ -1042,6 +1043,10 @@ function chaosBlatt(c) {
     if (S.ansicht === "start") zeichneStart();
   };
   box.querySelector("#ch_druck").onclick = () => chaosDruck(c);
+  box.querySelector("#ch_wahl_kopie").onclick = async () => {
+    const text = "Meine Packs für den Chaos Draft:\n" + sorten.map(t => `${t}: ${chaosWahl(c, t).join(" + ") || "keins"}${(c.auswahl || {})[t] ? "" : " (nicht geändert)"}`).join("\n");
+    try { await navigator.clipboard.writeText(text); hinweis("Kopiert – jetzt im Chat einfügen."); } catch (e) { hinweis("Kopieren geht hier nicht.", 4000); }
+  };
   box.querySelector("#ch_kopie").onclick = async () => {
     const text = chaosPacks(c).map(p => `${p.t} · ${packName(p)}\n` + p.k.map(i => "1 " + vorne((byId[i] || {}).name || "?")).join("\n")).join("\n\n");
     try { await navigator.clipboard.writeText(text); hinweis("Packliste kopiert."); } catch (e) { hinweis("Kopieren geht hier nicht.", 4000); }
