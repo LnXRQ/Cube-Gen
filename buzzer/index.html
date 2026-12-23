@@ -22,16 +22,23 @@ h2{font-weight:800;font-size:26px;margin:0 0 10px}
 #dran{text-align:right;font-size:min(2.6vw,4vh);font-weight:800;line-height:1.15}#dran small{display:block;font-weight:500;color:var(--leise);font-size:.62em}
 #mitte{min-width:0;display:flex;flex-direction:column;justify-content:center;gap:2vh;min-height:0;position:relative}
 .bahn{position:relative;border-block:3px solid var(--eis);box-shadow:0 0 18px rgba(133,224,240,.35);padding:3.2vh 0}
-.fenster{overflow:hidden}.band-reihe{display:flex;width:max-content;will-change:transform}.band-reihe img{display:block;flex:none;aspect-ratio:480/760;border-radius:12px}
+.fenster{overflow:hidden;overflow-x:clip;overflow-y:visible}.band-reihe{display:flex;width:max-content;will-change:transform}.band-reihe img{display:block;flex:none;aspect-ratio:480/760;border-radius:12px}
 .rahmen{position:absolute;left:50%;top:1.2vh;bottom:1.2vh;width:calc(var(--b) + 32px);transform:translateX(-50%);border:6px solid var(--gold);border-radius:24px;box-shadow:0 0 34px rgba(255,213,74,.65);pointer-events:none}
 .steht .band-reihe img:not(.treffer){opacity:.28;transition:opacity .4s}
-#zeig{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:3vw;align-items:center;padding:0 4vw}#zeig>img{height:62vh;border-radius:16px;border:5px solid var(--gold);box-shadow:0 0 40px rgba(255,213,74,.5)}
+#zeig{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:3vw;align-items:center;padding:0 4vw}#zeig>img{height:46vh;border-radius:16px;border:5px solid var(--gold);box-shadow:0 0 40px rgba(255,213,74,.5)}
 #zeig b{display:block;font-size:min(4.3vw,9vh);line-height:1.02;font-weight:800}#zeig p{font-size:min(2.1vw,3.6vh);margin:2vh 0 0;max-width:30ch}
 #karten{display:flex;gap:1.4vw}#karten figure{margin:0;text-align:center;font-size:min(1.3vw,2.4vh);color:var(--leise)}#karten img{height:36vh;border-radius:4.5%/3.2%;display:block;margin-bottom:1vh}
 #unten{padding:0 3vw 2.4vh;display:flex;justify-content:space-between;align-items:end;gap:20px;color:var(--leise);font-size:min(1.6vw,2.8vh)}#unten strong{color:var(--gold);font-size:1.35em}
 #tipp{font-weight:800;color:var(--ink)}
 #ende{max-width:1250px;margin:auto;padding:32px 20px 60px}.tisch{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:22px;margin:24px 0}.tisch div{display:flex;gap:8px}.tisch img{width:31%;border-radius:7px}
 @media(max-width:800px){#zeig{grid-template-columns:auto 1fr;padding:0 16px}#zeig>img{height:34vh}#karten{grid-column:1/-1;justify-content:center}#karten img{height:26vh}#zeig b{font-size:34px}#zeig p,#unten,#dran{font-size:16px}#oben h1{font-size:30px}#karten figure{font-size:13px}}
+.steht .treffer{animation:puls .55s ease-out}@keyframes puls{45%{transform:scale(1.12)}}
+#mitte{overflow:hidden}#mitte.abgelegt{justify-content:flex-start;gap:3vh;padding-top:1vh}
+#mitte.abgelegt .bahn{--k:.42;flex:none;transform-origin:50% 0;transform:scale(var(--k));margin-bottom:calc((var(--b) * 1.583 + 6.4vh + 6px) * (var(--k) - 1));border-color:transparent;box-shadow:none}
+#mitte.abgelegt .bahn::before,#mitte.abgelegt .bahn::after{content:"";position:absolute;left:-100%;right:-100%;height:4px;background:var(--eis)}#mitte.abgelegt .bahn::before{top:-3px}#mitte.abgelegt .bahn::after{bottom:-3px}#mitte.abgelegt .fenster{overflow:visible}
+.abgelegt .info,.abgelegt #karten figure{opacity:0}.gelandet .info,.gelandet #karten figure{opacity:1;animation:auf .45s ease-out backwards}.gelandet #karten figure{animation-delay:.45s}.gelandet #karten figure+figure{animation-delay:.7s}
+@keyframes auf{from{opacity:0;transform:translateY(16px)}}@media(prefers-reduced-motion:reduce){#spiel *{animation:none!important}}
+@media(max-width:800px){#zeig>img{height:26vh}#karten img{height:24vh}}
 </style></head><body>
 <main id="vor">
   <h1>Chaos <span>Draft</span></h1>
@@ -45,7 +52,7 @@ h2{font-weight:800;font-size:26px;margin:0 0 10px}
 <main id="ende" hidden><h1>Packs <span>verteilt</span></h1><div class="tisch" id="tisch"></div><button id="zurueck">Zur Übersicht</button></main>
 <script src="../chaos/sorten.js"></script>
 <script type="module">
-import {bandFahren} from "../chaos/band.js";
+import {bandFahren,bandAblegen} from "../chaos/band.js";
 const $=i=>document.getElementById(i),esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const A=Object.fromEntries(SORTEN.map(s=>[s.b,s])),TITEL={themen:["Friedhof","Spielsteine"],block:["Ravnica","Innistrad"]},RUNDEN=3;
 let Z={n:8,namen:[],packs:[],zuege:[],ton:true};try{Z={...Z,...JSON.parse(localStorage.getItem("chaos-buzzer")||"{}")}}catch(e){}
@@ -79,15 +86,17 @@ $("start").onclick=()=>{$("start").blur();nr()>=Z.packs.length?ende():bereit()};
 let ac=null;const klick=(f=900,d=.03,v=.08)=>{if(!Z.ton)return;try{ac=ac||new AudioContext();const o=ac.createOscillator(),g=ac.createGain();o.type="triangle";o.frequency.value=f;g.gain.setValueAtTime(v,ac.currentTime);g.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+d);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}};
 const breite=()=>Math.round(Math.min(innerWidth*.19,innerHeight*.33));
 function kopf(k=nr()){$("vor").hidden=$("ende").hidden=true;$("spiel").hidden=false;$("dran").innerHTML=`${esc(name(wer(k)))}<small>Pack ${Math.floor(k/Z.n)+1} von ${RUNDEN}</small>`;$("rest").textContent=uebrig().length}
-function buehne(){$("mitte").innerHTML='<div class="bahn"><div class="fenster"></div><i class="rahmen"></i></div>';$("mitte").firstChild.style.setProperty("--b",breite()+"px");return $("mitte").firstChild}
+function buehne(){$("mitte").className="";$("mitte").innerHTML='<div class="bahn"><div class="fenster"></div><i class="rahmen"></i></div>';$("mitte").firstChild.style.setProperty("--b",breite()+"px");return $("mitte").firstChild}
 function bereit(){phase="bereit";kopf();const b=buehne(),w=breite();b.querySelector(".rahmen").style.opacity=.35;const l=misch(uebrig().map(p=>p.split("|")[0]));while(l.length<9)l.push(...l);
   b.querySelector(".fenster").innerHTML=`<div class="band-reihe" style="gap:22px;transform:translateX(-${w/2}px)">${l.slice(0,14).map(x=>`<img src="../chaos/${x}.jpg" alt="" style="width:${w}px">`).join("")}</div>`;$("tipp").textContent="Drück den Buzzer!"}
 async function fahr(){phase="faehrt";const r=uebrig(),p=r[Math.floor(Math.random()*r.length)],k=nr(),b=buehne(),s=p.split("|")[0];$("tipp").textContent="";
   // Gezogen wird vorher und gleich gespeichert: Auch ein Absturz ändert das Ergebnis nicht
   Z.zuege.push(p);merk();
-  await bandFahren(b.querySelector(".fenster"),r.map(x=>x.split("|")[0]),s,{pfad:"../chaos/",breite:breite(),abstand:22,dauer:6000+Math.random()*1800,laenge:44+Math.floor(Math.random()*12),tick:t=>klick(700+500*t)});
+  await bandFahren(b.querySelector(".fenster"),r.map(x=>x.split("|")[0]),s,{pfad:"../chaos/",breite:breite(),abstand:22,dauer:7400+Math.random()*900,laenge:44+Math.floor(Math.random()*5),tick:t=>klick(700+500*t)});
   if(phase!=="faehrt")return;b.classList.add("steht");[523,659,784].forEach((f,i)=>setTimeout(()=>klick(f,.5,.12),i*110));phase="steht";setTimeout(()=>phase==="steht"&&zeig(p,k),1300)}
-function zeig(p,k){phase="zeig";const s=A[p.split("|")[0]];kopf(k);$("mitte").innerHTML=`<div id="zeig"><img src="../chaos/${s.b}.jpg" alt=""><div><b style="color:${s.c}">${esc(s.t)}</b><p>${esc(s.i)}</p></div><div id="karten">${s.h.map(([n,u])=>`<figure><img src="${u}" alt="${esc(n)}" onerror="this.parentNode.remove()">könnte drin sein</figure>`).join("")}</div></div>`;
+async function zeig(p,k){const s=A[p.split("|")[0]],b=$("mitte").querySelector(".bahn");
+  await bandAblegen(b,()=>{$("mitte").classList.add("abgelegt");$("mitte").insertAdjacentHTML("beforeend",`<div id="zeig"><img src="../chaos/${s.b}.jpg" alt=""><div class="info"><b style="color:${s.c}">${esc(s.t)}</b><p>${esc(s.i)}</p></div><div id="karten">${s.h.map(([n,u])=>`<figure><img src="${u}" alt="${esc(n)}" onerror="this.parentNode.remove()">könnte drin sein</figure>`).join("")}</div></div>`);return $("zeig").firstElementChild});
+  if(phase!=="steht")return;phase="zeig";kopf(k);$("mitte").classList.add("gelandet");
   $("tipp").textContent=nr()>=Z.packs.length?"Buzzer drücken: alle Packs zeigen":"Buzzer drücken: "+name(wer(nr()))+" ist dran"}
 function ende(){phase="ende";$("vor").hidden=$("spiel").hidden=true;$("ende").hidden=false;$("tisch").innerHTML=Array.from({length:Z.n},(_,i)=>`<section><h2>${esc(name(i))}</h2><div>${Z.zuege.filter((_,k)=>wer(k)===i).map(p=>`<img src="../chaos/${p.split("|")[0]}.jpg" alt="${esc(A[p.split("|")[0]].t)}">`).join("")}</div></section>`).join("")}
 function buzzer(){if(phase==="bereit")fahr();else if(phase==="zeig")nr()>=Z.packs.length?ende():bereit()}

@@ -4,7 +4,7 @@ const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
 const pause = ms => new Promise(r => setTimeout(r, ms));
-import {bandFahren} from "./chaos/band.js";
+import {bandFahren, bandAblegen} from "./chaos/band.js";
 import {HIGHLIGHTS} from "./chaos/highlights.js";
 const SCRYFALL = "https://api.scryfall.com";
 const BILDER = "karten-bilder-v1";
@@ -1323,17 +1323,27 @@ function chaosBuzzern(nr) {
   box.querySelector("#band_los").onclick = ev => {
     ev.stopPropagation(); ev.currentTarget.remove();
     box.classList.add("faehrt"); box.querySelector(".band-text").innerHTML = "";
-    box.onclick = () => fenster.bandSchluss && fenster.bandSchluss();
-    bandFahren(fenster, alle, p.b, {breite, dauer: 4600}).then(async () => {
+    // Überspringen erst nach ein paar Sekunden, sonst beendet ein doppeltes Tippen auf den Buzzer das Band sofort
+    const start = Date.now();
+    box.onclick = () => Date.now() - start > 2500 && fenster.bandSchluss && fenster.bandSchluss();
+    bandFahren(fenster, alle, p.b, {breite, dauer: 7300 + Math.random() * 900}).then(async () => {
       box.onclick = null; box.classList.remove("faehrt"); box.classList.add("steht");
-      const karten = chaosBeispiele(p.t), letzte = nr + 1 >= packs.length;
-      box.querySelector(".band-text").innerHTML = `<b style="color:${esc(p.c)}">${esc(p.t)}</b><p>${esc(p.i)}</p>`;
-      box.insertAdjacentHTML("beforeend", `${karten.length ? `<div class="band-karten"><p>Das könnte drin sein</p><div>${karten.slice(0, 4).map(k => karteHtml(k)).join("")}</div></div>` : ""}
-        <button type="button" class="gross" id="band_weiter">${letzte ? "Alle deine Packs" : `Weiter zu Pack ${nr + 2}`}</button>`);
+      const karten = chaosBeispiele(p.t).slice(0, 4), letzte = nr + 1 >= packs.length;
+      sichern(undefined, nr + 1);
+      await pause(1100);                                   // kurz stehen lassen, dann fährt der Booster nach unten
+      if (box.hidden) return;
+      await bandAblegen(box.querySelector(".band-bahn"), () => {
+        box.classList.add("abgelegt"); box.querySelector(".band-text").remove();
+        box.insertAdjacentHTML("beforeend", `<div class="band-ergebnis"><img src="chaos/${esc(p.b)}.jpg" alt=""><div class="band-text"><b style="color:${esc(p.c)}">${esc(p.t)}</b><p>${esc(p.i)}</p></div></div>
+          ${karten.length ? `<div class="band-karten"><p>Das könnte drin sein</p><div>${karten.map(k => karteHtml(k)).join("")}</div></div>` : ""}
+          <button type="button" class="gross" id="band_weiter">${letzte ? "Alle deine Packs" : `Weiter zu Pack ${nr + 2}`}</button>`);
+        return box.querySelector(".band-ergebnis img");
+      });
+      if (box.hidden) return;
+      box.classList.add("gelandet");
       const reihe = box.querySelector(".band-karten");
       if (reihe) reihe.onclick = e => { const k = e.target.closest(".karte"); if (k) zoom(karten.find(x => x.id === k.dataset.id)); };
       box.querySelector("#band_weiter").onclick = () => chaosBuzzern(nr + 1);
-      await sichern(undefined, nr + 1);
     });
   };
 }
