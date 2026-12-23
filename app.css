@@ -345,9 +345,8 @@ svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-l
 .band-karten{width:100%;padding:0 16px;max-width:460px}.band-karten p{margin:0 0 8px;text-align:center;color:#c9d2f2;font-size:15px}
 .band-karten>div{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .band{gap:18px}
-.band-logo{width:min(76vw,44vh,420px);flex:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.band-logo{width:min(76vw,44vh,420px);flex:none}
 .band.abgelegt .band-logo{width:min(50vw,25vh)}
-.band.faehrt .lg-b{animation-duration:.42s}.band.faehrt .lg-riss,.band.faehrt .lg-glut{animation-duration:.6s}
 .band.steht .band-logo{animation:logo-knall .7s ease-out}
 @keyframes logo-knall{18%{transform:scale(1.13);filter:drop-shadow(0 0 26px var(--typ,#ffd54a)) brightness(1.5)}}
 .band-ton{position:absolute;top:calc(var(--oben) + 8px);right:max(10px,var(--rechts,0px));width:44px;height:44px;padding:10px;border:0;border-radius:50%;background:rgba(255,255,255,.09);color:#e6ecff;z-index:2}.band-ton svg{display:block;width:100%;height:100%}

@@ -1305,8 +1305,8 @@ const TON_AN = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strok
 const TON_AUS = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="m16.5 9.5 5 5m0-5-5 5"/></svg>`;
 // Schriftzug und Ton-Knopf oben auf dem Buzzer-Bildschirm
 function bandKopf(box) {
-  box.insertAdjacentHTML("afterbegin", `<div class="band-logo" role="button" aria-label="Schriftzug wechseln"></div><button type="button" class="band-ton" aria-label="Ton"></button>`);
-  logoZeigen(box.querySelector(".band-logo"), n => hinweis("Schriftzug: " + n, 1600));
+  box.insertAdjacentHTML("afterbegin", `<div class="band-logo"></div><button type="button" class="band-ton" aria-label="Ton"></button>`);
+  logoZeigen(box.querySelector(".band-logo"));
   const t = box.querySelector(".band-ton"), male = () => { t.innerHTML = tonAn() ? TON_AN : TON_AUS; t.setAttribute("aria-pressed", tonAn()); };
   t.onclick = ev => { ev.stopPropagation(); tonSetzen(!tonAn()); male(); if (tonAn()) { wecken(); klang.karte(2); } };
   male();

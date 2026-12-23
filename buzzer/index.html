@@ -39,9 +39,9 @@ h2{font-weight:800;font-size:26px;margin:0 0 10px}
 .abgelegt .info,.abgelegt #karten figure{opacity:0}.gelandet .info,.gelandet #karten figure{opacity:1;animation:auf .45s ease-out backwards}.gelandet #karten figure{animation-delay:.45s}.gelandet #karten figure+figure{animation-delay:.7s}
 @keyframes auf{from{opacity:0;transform:translateY(16px)}}@media(prefers-reduced-motion:reduce){#spiel *{animation:none!important}}
 @media(max-width:800px){#zeig>img{height:26vh}#karten img{height:24vh}}
-.logo{width:min(420px,80vw);cursor:pointer}
+.logo{width:min(420px,80vw)}
 #oben{display:grid;grid-template-columns:1fr auto 1fr;padding:1.6vh 3vw 0}#oben .logo{grid-column:2;width:min(46vw,56vh)}#dran{grid-column:3}
-#spiel.klein #oben .logo{width:min(26vw,30vh)}#spiel.faehrt .lg-b{animation-duration:.42s}#spiel.knall .logo{animation:knall .7s ease-out}@keyframes knall{18%{transform:scale(1.13);filter:drop-shadow(0 0 30px var(--typ,#ffd54a)) brightness(1.5)}}
+#spiel.klein #oben .logo{width:min(26vw,30vh)}#spiel.knall .logo{animation:knall .7s ease-out}@keyframes knall{18%{transform:scale(1.13);filter:drop-shadow(0 0 30px var(--typ,#ffd54a)) brightness(1.5)}}
 @media(max-width:800px){#oben{grid-template-columns:1fr auto}#oben .logo{grid-column:1;width:56vw}#dran{grid-column:2}}
 </style><link rel="stylesheet" href="../chaos/logo.css"></head><body>
 <main id="vor">
@@ -88,7 +88,7 @@ $("los").onclick=()=>{if(nr()&&!confirmKnopf($("los")))return;auslosen();vor()};
 $("neu").onclick=()=>{if(!confirmKnopf($("neu")))return;Z.zuege=[];merk();vor()};
 $("kopie").onclick=async()=>{const t="Chaos Draft, "+Z.packs.length+" Packs:\n"+Z.packs.map(p=>"- "+packText(p)).join("\n");try{await navigator.clipboard.writeText(t);$("kopie").textContent="Kopiert"}catch(e){$("kopie").textContent="Kopieren geht hier nicht"}setTimeout(()=>$("kopie").textContent="Packliste kopieren",1800)};
 $("start").onclick=()=>{$("start").blur();nr()>=Z.packs.length?ende():bereit()};$("zurueck").onclick=vor;
-document.querySelectorAll(".logo").forEach(l=>logoZeigen(l,()=>document.querySelectorAll(".logo").forEach(x=>x!==l&&logoZeigen(x))));
+document.querySelectorAll(".logo").forEach(l=>logoZeigen(l));
 const spielKl=(...k)=>$("spiel").className=k.join(" ");
 const breite=()=>Math.round(Math.min(innerWidth*.19,innerHeight*.33));
 function kopf(k=nr()){$("vor").hidden=$("ende").hidden=true;$("spiel").hidden=false;$("dran").innerHTML=`${esc(name(wer(k)))}<small>Pack ${Math.floor(k/Z.n)+1} von ${RUNDEN}</small>`;$("rest").textContent=uebrig().length}
@@ -111,8 +111,7 @@ addEventListener("keydown",e=>{if(phase==="vor")return;if(e.key==="Enter"||e.key
   else if(e.key==="Backspace"&&phase!=="faehrt"&&phase!=="steht"&&nr()){e.preventDefault();Z.zuege.pop();merk();bereit()}
   else if(e.key==="Escape"&&phase!=="faehrt")vor();
   else if(/^f$/i.test(e.key))document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().catch(()=>{});
-  else if(/^t$/i.test(e.key)){tonSetzen(!tonAn());$("tipp").textContent=tonAn()?"Ton an":"Ton aus"}
-  else if(/^l$/i.test(e.key))$("oben").querySelector(".logo").click()});
+  else if(/^t$/i.test(e.key)){tonSetzen(!tonAn());$("tipp").textContent=tonAn()?"Ton an":"Ton aus"}});
 $("spiel").onclick=buzzer;
 for(const s of SORTEN){new Image().src=`../chaos/${s.b}.jpg`}
 vor();

@@ -1,10 +1,18 @@
 svg.lg{display:block;width:100%;height:auto;overflow:visible;fill:#000;stroke:none;stroke-width:1;stroke-linecap:butt;stroke-linejoin:miter}
-.lg-glanz{animation:lg-glanz 4.6s ease-in-out infinite}@keyframes lg-glanz{0%,35%{transform:none}75%,to{transform:translateX(1010px)}}
 .lg-glut{animation:lg-glut 2.6s ease-in-out infinite}@keyframes lg-glut{50%{opacity:.55}}
 .lg-b,.lg-s,.lg-split{transform-box:fill-box;transform-origin:center}
-.lg-farben .lg-b{animation:lg-schweb 3.4s ease-in-out calc(var(--i)*-.62s) infinite}@keyframes lg-schweb{50%{transform:translateY(-4px) rotate(1.2deg)}}
-.lg-riss{animation:lg-riss 2.8s ease-in-out calc(var(--i,0)*-.5s) infinite}@keyframes lg-riss{50%{opacity:.35}}
-.lg-neon .lg-b:nth-of-type(3){animation:lg-flack 5s linear infinite}@keyframes lg-flack{0%,43%,46%,49%,to{opacity:1}44%,48%{opacity:.25}}
 .lg-splitter .lg-s{animation:lg-ruck 4s steps(1) infinite}@keyframes lg-ruck{0%,to{transform:none}70%{transform:translateX(calc(var(--r)*7px))}73%{transform:translateX(calc(var(--r)*-4px))}76%{transform:none}}
 .lg-split{animation:lg-schweb 3s ease-in-out calc(var(--i)*-.4s) infinite}
+/* Band läuft: der Schriftzug birst auseinander und bebt */
+.faehrt .lg-splitter .lg-s{animation:lg-birst .45s cubic-bezier(.2,1.6,.4,1),lg-beben .3s ease-in-out calc(.45s + var(--i)*-.07s) infinite alternate}
+@keyframes lg-birst{0%{transform:translateX(var(--d))}45%{transform:translateX(calc(var(--r)*34px))}}
+@keyframes lg-beben{from{transform:translateX(calc(var(--r)*-9px))}to{transform:translateX(calc(var(--r)*13px))}}
+.faehrt .lg-split{animation:lg-flug .9s ease-out calc(var(--i)*-.1s) infinite alternate}
+@keyframes lg-flug{from{transform:none}to{transform:translate(var(--x),var(--y)) rotate(140deg) scale(1.25)}}
+.faehrt .lg-splitter .lg-glut{animation-duration:.5s}
+/* Halt: die Teile schlagen für einen Moment zum ganzen Schriftzug zusammen und springen dann wieder */
+.steht .lg-splitter .lg-s,.knall .lg-splitter .lg-s{animation:lg-ganz 1s ease-in}
+@keyframes lg-ganz{0%{transform:translateX(calc(var(--r)*26px))}14%,62%{transform:translateX(var(--d))}70%{transform:translateX(calc(var(--r)*16px))}}
+.steht .lg-split,.knall .lg-split{animation:lg-rein 1s ease-in}
+@keyframes lg-rein{0%{transform:translate(var(--x),var(--y))}14%,62%{transform:scale(0)}72%{transform:translate(calc(var(--x)*1.3),calc(var(--y)*1.3)) rotate(90deg)}}
 @media (prefers-reduced-motion:reduce){.lg *{animation:none!important}}
