@@ -36,12 +36,12 @@ h2{font-weight:800;font-size:26px;margin:0 0 10px}
 #mitte{overflow:hidden}#mitte.abgelegt{justify-content:flex-start;gap:3vh;padding-top:1vh}
 #mitte.abgelegt .bahn{--k:.42;flex:none;transform-origin:50% 0;transform:scale(var(--k));margin-bottom:calc((var(--b) * 1.583 + 6.4vh + 6px) * (var(--k) - 1));border-color:transparent;box-shadow:none}
 #mitte.abgelegt .bahn::before,#mitte.abgelegt .bahn::after{content:"";position:absolute;left:-100%;right:-100%;height:4px;background:var(--eis)}#mitte.abgelegt .bahn::before{top:-3px}#mitte.abgelegt .bahn::after{bottom:-3px}#mitte.abgelegt .fenster{overflow:visible}
-.abgelegt .info,.abgelegt #karten figure{opacity:0}.gelandet .info,.gelandet #karten figure{opacity:1;animation:auf .45s ease-out backwards}.gelandet #karten figure{animation-delay:.45s}.gelandet #karten figure+figure{animation-delay:.7s}
+.abgelegt .info,.abgelegt #karten figure{opacity:0}.gelandet .info,.gelandet #karten figure{opacity:1;animation:auf .45s ease-out backwards}.gelandet #karten figure{animation-delay:.45s}.gelandet #karten figure:nth-child(2){animation-delay:.7s}.gelandet #karten figure:nth-child(3){animation-delay:.95s}
 @keyframes auf{from{opacity:0;transform:translateY(16px)}}@media(prefers-reduced-motion:reduce){#spiel *{animation:none!important}}
 @media(max-width:800px){#zeig>img{height:26vh}#karten img{height:24vh}}
 .logo{width:min(420px,80vw)}
 #oben{display:grid;grid-template-columns:1fr auto 1fr;padding:1.6vh 3vw 0}#oben .logo{grid-column:2;width:min(46vw,56vh)}#dran{grid-column:3}
-#spiel.klein #oben .logo{width:min(26vw,30vh)}#spiel.knall .logo{animation:knall .7s ease-out}@keyframes knall{18%{transform:scale(1.13);filter:drop-shadow(0 0 30px var(--typ,#ffd54a)) brightness(1.5)}}
+#spiel.klein #oben .logo{width:min(26vw,30vh)}
 @media(max-width:800px){#oben{grid-template-columns:1fr auto}#oben .logo{grid-column:1;width:56vw}#dran{grid-column:2}}
 </style><link rel="stylesheet" href="../chaos/logo.css"></head><body>
 <main id="vor">
@@ -56,7 +56,7 @@ h2{font-weight:800;font-size:26px;margin:0 0 10px}
 <main id="ende" hidden><h1>Packs <span>verteilt</span></h1><div class="tisch" id="tisch"></div><button id="zurueck">Zur Übersicht</button></main>
 <script src="../chaos/sorten.js"></script>
 <script type="module">
-import {bandFahren,bandAblegen} from "../chaos/band.js";
+import {bandFahren,bandRuhe,bandAblegen} from "../chaos/band.js";
 import {logoZeigen} from "../chaos/logo.js";import {klang,wecken,stille,tonAn,tonSetzen} from "../chaos/klang.js";
 const $=i=>document.getElementById(i),esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const A=Object.fromEntries(SORTEN.map(s=>[s.b,s])),TITEL={themen:["Friedhof","Spielsteine"],block:["Ravnica","Innistrad"]},RUNDEN=3;
@@ -93,17 +93,20 @@ const spielKl=(...k)=>$("spiel").className=k.join(" ");
 const breite=()=>Math.round(Math.min(innerWidth*.19,innerHeight*.33));
 function kopf(k=nr()){$("vor").hidden=$("ende").hidden=true;$("spiel").hidden=false;$("dran").innerHTML=`${esc(name(wer(k)))}<small>Pack ${Math.floor(k/Z.n)+1} von ${RUNDEN}</small>`;$("rest").textContent=uebrig().length}
 function buehne(){$("mitte").className="";$("mitte").innerHTML='<div class="bahn"><div class="fenster"></div><i class="rahmen"></i></div>';$("mitte").firstChild.style.setProperty("--b",breite()+"px");return $("mitte").firstChild}
-function bereit(){phase="bereit";spielKl();kopf();const b=buehne(),w=breite();b.querySelector(".rahmen").style.opacity=.35;const l=misch(uebrig().map(p=>p.split("|")[0]));while(l.length<9)l.push(...l);
-  b.querySelector(".fenster").innerHTML=`<div class="band-reihe" style="gap:22px;transform:translateX(-${w/2}px)">${l.slice(0,14).map(x=>`<img src="../chaos/${x}.jpg" alt="" style="width:${w}px">`).join("")}</div>`;$("tipp").textContent="Drück den Buzzer!"}
-async function fahr(){phase="faehrt";spielKl("faehrt");const r=uebrig(),p=r[Math.floor(Math.random()*r.length)],k=nr(),b=buehne(),s=p.split("|")[0];$("tipp").textContent="";
+function bereit(){phase="bereit";spielKl();kopf();const b=buehne(),w=breite();b.querySelector(".rahmen").style.opacity=.35;bandRuhe(b.querySelector(".fenster"),uebrig().map(p=>p.split("|")[0]),{pfad:"../chaos/",breite:w,abstand:22});$("tipp").textContent="Drück den Buzzer!"}
+async function fahr(){phase="faehrt";spielKl();const r=uebrig(),p=r[Math.floor(Math.random()*r.length)],k=nr(),b=buehne(),s=p.split("|")[0];$("tipp").textContent="";
   // Gezogen wird vorher und gleich gespeichert: Auch ein Absturz ändert das Ergebnis nicht
   Z.zuege.push(p);merk();
-  const dauer=7400+Math.random()*900;$("spiel").style.setProperty("--typ",A[s].c);wecken();klang.buzzer(dauer/1000);
-  await bandFahren(b.querySelector(".fenster"),r.map(x=>x.split("|")[0]),s,{pfad:"../chaos/",breite:breite(),abstand:22,dauer,laenge:44+Math.floor(Math.random()*5),tick:klang.tick});
-  if(phase!=="faehrt")return;b.classList.add("steht");klang.halt();spielKl("knall");phase="steht";setTimeout(()=>phase==="steht"&&zeig(p,k),1300)}
-async function zeig(p,k){const s=A[p.split("|")[0]],b=$("mitte").querySelector(".bahn");
-  klang.runter(.78);await bandAblegen(b,()=>{spielKl("klein");$("mitte").classList.add("abgelegt");$("mitte").insertAdjacentHTML("beforeend",`<div id="zeig"><img src="../chaos/${s.b}.jpg" alt=""><div class="info"><b style="color:${s.c}">${esc(s.t)}</b><p>${esc(s.i)}</p></div><div id="karten">${s.h.map(([n,u])=>`<figure><img src="${u}" alt="${esc(n)}" onerror="this.parentNode.remove()">könnte drin sein</figure>`).join("")}</div></div>`);return $("zeig").firstElementChild});
-  if(phase!=="steht")return;phase="zeig";kopf(k);$("mitte").classList.add("gelandet");s.h.forEach((_,i)=>setTimeout(()=>phase==="zeig"&&klang.karte(i),450+i*250));
+  const dauer=6700+Math.random()*700;$("spiel").style.setProperty("--typ",A[s].c);wecken();klang.buzzer(dauer/1000);naechste=beispiele(A[s]);naechste.forEach(x=>{new Image().src=x[1]});
+  await bandFahren(b.querySelector(".fenster"),r.map(x=>x.split("|")[0]),s,{pfad:"../chaos/",breite:breite(),abstand:22,dauer,tick:klang.tick});
+  if(phase!=="faehrt")return;b.classList.add("steht");klang.halt();phase="steht";setTimeout(()=>phase==="steht"&&zeig(p,k),1300)}
+let GEZ={};try{GEZ=JSON.parse(localStorage.getItem("chaos-buzzer-gezeigt")||"{}")}catch(e){}
+function beispiele(s,n=3){let war=GEZ[s.b]||[],frei=s.h.filter(x=>!war.includes(x[0]));if(frei.length<n){war=war.slice(-n);frei=s.h.filter(x=>!war.includes(x[0]))}
+  const w=misch([...frei]).slice(0,n);GEZ[s.b]=[...war,...w.map(x=>x[0])];try{localStorage.setItem("chaos-buzzer-gezeigt",JSON.stringify(GEZ))}catch(e){}return w}
+let naechste=[];
+async function zeig(p,k){const h=naechste,s=A[p.split("|")[0]],b=$("mitte").querySelector(".bahn");
+  klang.runter(.78);await bandAblegen(b,()=>{spielKl("klein");$("mitte").classList.add("abgelegt");$("mitte").insertAdjacentHTML("beforeend",`<div id="zeig"><img src="../chaos/${s.b}.jpg" alt=""><div class="info"><b style="color:${s.c}">${esc(s.t)}</b><p>${esc(s.i)}</p></div><div id="karten">${h.map(([n,u])=>`<figure><img src="${u}" alt="${esc(n)}" onerror="this.parentNode.remove()">könnte drin sein</figure>`).join("")}</div></div>`);return $("zeig").firstElementChild});
+  if(phase!=="steht")return;phase="zeig";kopf(k);$("mitte").classList.add("gelandet");h.forEach((_,i)=>setTimeout(()=>phase==="zeig"&&klang.karte(i),450+i*250));
   $("tipp").textContent=nr()>=Z.packs.length?"Buzzer drücken: alle Packs zeigen":"Buzzer drücken: "+name(wer(nr()))+" ist dran"}
 function ende(){phase="ende";$("vor").hidden=$("spiel").hidden=true;$("ende").hidden=false;$("tisch").innerHTML=Array.from({length:Z.n},(_,i)=>`<section><h2>${esc(name(i))}</h2><div>${Z.zuege.filter((_,k)=>wer(k)===i).map(p=>`<img src="../chaos/${p.split("|")[0]}.jpg" alt="${esc(A[p.split("|")[0]].t)}">`).join("")}</div></section>`).join("")}
 function buzzer(){if(phase==="bereit")fahr();else if(phase==="zeig")nr()>=Z.packs.length?ende():bereit()}

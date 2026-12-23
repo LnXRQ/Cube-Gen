@@ -1,18 +1,10 @@
 svg.lg{display:block;width:100%;height:auto;overflow:visible;fill:#000;stroke:none;stroke-width:1;stroke-linecap:butt;stroke-linejoin:miter}
 .lg-glut{animation:lg-glut 2.6s ease-in-out infinite}@keyframes lg-glut{50%{opacity:.55}}
 .lg-b,.lg-s,.lg-split{transform-box:fill-box;transform-origin:center}
-.lg-splitter .lg-s{animation:lg-ruck 4s steps(1) infinite}@keyframes lg-ruck{0%,to{transform:none}70%{transform:translateX(calc(var(--r)*7px))}73%{transform:translateX(calc(var(--r)*-4px))}76%{transform:none}}
+.lg-splitter .lg-s{animation:lg-glitch 5.2s steps(1) infinite}
+@keyframes lg-glitch{0%,90%,93.4%,98.6%,to{transform:none}91%{transform:translateX(calc(var(--r)*(9px + var(--i)*5px)))}92.2%{transform:translateX(calc(var(--r)*-7px))}95%{transform:translateX(calc(var(--r)*(22px - var(--i)*4px))) skewX(-7deg)}96.2%{transform:translateX(calc(var(--r)*-12px))}97.4%{transform:translateX(calc(var(--r)*5px))}}
+.lg-geist{opacity:0;mix-blend-mode:screen;animation:lg-geist 5.2s steps(1) infinite}
+@keyframes lg-geist{0%,90%,93.4%,98.6%,to{opacity:0;transform:none}91%{opacity:.8;transform:translate(calc(var(--r)*11px),-2px)}92.2%{opacity:.6;transform:translate(calc(var(--r)*-7px),3px)}95%{opacity:.95;transform:translate(calc(var(--r)*17px),2px)}96.2%{opacity:.7;transform:translate(calc(var(--r)*-10px),-3px)}97.4%{opacity:.5;transform:translate(calc(var(--r)*6px),0)}}
+.lg-wort{animation:lg-wort 5.2s steps(1) infinite}@keyframes lg-wort{0%,94%,97%,to{transform:none}95%{transform:translateX(-9px) skewX(9deg)}96.2%{transform:translateX(6px)}}
 .lg-split{animation:lg-schweb 3s ease-in-out calc(var(--i)*-.4s) infinite}
-/* Band läuft: der Schriftzug birst auseinander und bebt */
-.faehrt .lg-splitter .lg-s{animation:lg-birst .45s cubic-bezier(.2,1.6,.4,1),lg-beben .3s ease-in-out calc(.45s + var(--i)*-.07s) infinite alternate}
-@keyframes lg-birst{0%{transform:translateX(var(--d))}45%{transform:translateX(calc(var(--r)*34px))}}
-@keyframes lg-beben{from{transform:translateX(calc(var(--r)*-9px))}to{transform:translateX(calc(var(--r)*13px))}}
-.faehrt .lg-split{animation:lg-flug .9s ease-out calc(var(--i)*-.1s) infinite alternate}
-@keyframes lg-flug{from{transform:none}to{transform:translate(var(--x),var(--y)) rotate(140deg) scale(1.25)}}
-.faehrt .lg-splitter .lg-glut{animation-duration:.5s}
-/* Halt: die Teile schlagen für einen Moment zum ganzen Schriftzug zusammen und springen dann wieder */
-.steht .lg-splitter .lg-s,.knall .lg-splitter .lg-s{animation:lg-ganz 1s ease-in}
-@keyframes lg-ganz{0%{transform:translateX(calc(var(--r)*26px))}14%,62%{transform:translateX(var(--d))}70%{transform:translateX(calc(var(--r)*16px))}}
-.steht .lg-split,.knall .lg-split{animation:lg-rein 1s ease-in}
-@keyframes lg-rein{0%{transform:translate(var(--x),var(--y))}14%,62%{transform:scale(0)}72%{transform:translate(calc(var(--x)*1.3),calc(var(--y)*1.3)) rotate(90deg)}}
 @media (prefers-reduced-motion:reduce){.lg *{animation:none!important}}

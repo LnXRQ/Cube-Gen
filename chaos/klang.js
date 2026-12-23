@@ -13,12 +13,28 @@ export function anlage(ctx) {
 function an() { try { return localStorage.getItem("chaos-ton") !== "0"; } catch (e) { return true; } }
 export const tonAn = an;
 export function tonSetzen(x) { try { localStorage.setItem("chaos-ton", x ? "1" : "0"); } catch (e) {} if (!x) stille(); }
+// iPhone: Ohne „playback“ schweigt der Ton, sobald der Stummschalter an ist. Und nach einem Ausflug in den Hintergrund bleibt
+// eine alte Tonausgabe oft stumm, obwohl sie „läuft“ – deshalb danach immer eine neue.
+let alt = false, ruhe = 0;
+function sitzung(art) { try { if (navigator.audioSession) navigator.audioSession.type = art; } catch (e) {} }
+if (typeof document !== "undefined") document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") alt = true; });
 // Muss beim Tippen oder Tastendruck aufgerufen werden, sonst bleibt der Ton auf dem iPhone gesperrt
 export function wecken() {
+  clearTimeout(ruhe);
   if (!an()) return null;
-  try { if (!K) K = anlage(new (window.AudioContext || window.webkitAudioContext)()); if (K.ctx.state !== "running") K.ctx.resume(); } catch (e) { K = null; }
+  try {
+    sitzung("playback");
+    if (K && (alt || !["running", "suspended"].includes(K.ctx.state))) { K.ctx.close().catch(() => {}); K = null; }
+    alt = false;
+    if (!K) K = anlage(new (window.AudioContext || window.webkitAudioContext)());
+    if (K.ctx.state !== "running") K.ctx.resume().catch(() => {});
+    const s = K.ctx.createBufferSource(); s.buffer = K.ctx.createBuffer(1, 1, K.ctx.sampleRate); s.connect(K.ctx.destination); s.start();
+  } catch (e) { K = null; }
   return K;
 }
+export const tonLaeuft = () => !an() || !!K && K.ctx.state === "running";
+// Nach dem Buzzern: Ton-Ausgabe freigeben, damit Musik aus anderen Apps weiterlaufen kann
+export function schlafen(nach = 2500) { clearTimeout(ruhe); ruhe = setTimeout(() => { try { if (K) K.ctx.suspend().catch(() => {}); } catch (e) {} sitzung("auto"); }, nach); }
 const los = f => (...a) => { if (!an() || !K) return; try { f(K, K.ctx.currentTime + .005, ...a); } catch (e) {} };
 function ton(k, t, f, dauer, vol, {art = "sine", f2 = 0, an = .003, hall = 0, tief = 0} = {}) {
   const o = k.ctx.createOscillator(), g = k.ctx.createGain(); o.type = art; o.frequency.setValueAtTime(f, t);
@@ -61,10 +77,12 @@ export const spiele = {
   },
   // Beispielkarte klappt auf, i = 0 bis 3
   karte(k, t, i = 0) { rausch(k, t, .08, .6, {f: 1800, f2: 4200, q: .9}); ton(k, t + .03, [587, 740, 880, 1175][i % 4], .5, .24, {art: "triangle", hall: .5}); },
-  // Pack aufreißen
-  oeffnen(k, t) {
-    for (let i = 0; i < 26; i++) rausch(k, t + i * .016 + Math.random() * .01, .03, .3 + .6 * Math.random(), {f: 1500 + i * 130 + Math.random() * 900, q: 2});
-    rausch(k, t, .45, .5, {f: 1200, f2: 5200, q: .8, an: .2}); [880, 1175, 1480, 1760].forEach((f, i) => ton(k, t + .42 + i * .05, f, .7, .17, {art: "triangle", hall: .8}));
+  // Folie reißt, p = wie weit schon auf
+  riss(k, t, p = 0) { for (let i = 0; i < 3; i++) rausch(k, t + i * .012 + Math.random() * .01, .035, .4 + .5 * Math.random(), {f: 1500 + p * 2600 + Math.random() * 1200, q: 1.8}); rausch(k, t, .06, .25, {art: "highpass", f: 3200}); },
+  // Pack ist offen: Karten steigen heraus
+  offen(k, t) {
+    rausch(k, t, .5, .5, {f: 700, f2: 5200, q: .8, an: .18, hall: .3}); ton(k, t, 98, .5, .5, {f2: 49});
+    [587, 880, 1175, 1480, 1760, 2349].forEach((f, i) => ton(k, t + .08 + i * .06, f, .9, .16, {art: "triangle", hall: .9}));
   }
 };
 function spannung(k, t, dauer) {

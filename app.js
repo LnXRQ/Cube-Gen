@@ -4,10 +4,11 @@ const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
 const pause = ms => new Promise(r => setTimeout(r, ms));
-import {bandFahren, bandAblegen} from "./chaos/band.js";
+import {bandFahren, bandRuhe, bandAblegen} from "./chaos/band.js";
 import {HIGHLIGHTS} from "./chaos/highlights.js";
+import {packBauen} from "./chaos/aufreissen.js";
 import {logoZeigen} from "./chaos/logo.js";
-import {klang, wecken, stille, tonAn, tonSetzen} from "./chaos/klang.js";
+import {klang, wecken, schlafen, stille, tonAn, tonSetzen, tonLaeuft} from "./chaos/klang.js";
 const SCRYFALL = "https://api.scryfall.com";
 const BILDER = "karten-bilder-v1";
 const FARBEN = {W: "var(--W)", U: "var(--U)", B: "var(--B)", R: "var(--R)", G: "var(--G)"};
@@ -1219,6 +1220,7 @@ function zeichneTisch(c) {
   });
   box.querySelectorAll("[data-bots]").forEach(b => b.onclick = () => { T.bots = b.dataset.bots; zeichneTisch(c); });
   box.querySelector("#t_los").onclick = async ev => {
+    if (c.packs) wecken();
     const b = ev.currentTarget; b.disabled = true; b.textContent = "Booster werden gepackt …";
     try {
       const r = await rufe("neu", {paket: c, tisch: {...T, seed: 1 + Math.floor(Math.random() * 1e9)}});
@@ -1311,12 +1313,21 @@ function bandKopf(box) {
   t.onclick = ev => { ev.stopPropagation(); tonSetzen(!tonAn()); male(); if (tonAn()) { wecken(); klang.karte(2); } };
   male();
 }
-function chaosZu() { stille(); const box = $("#band"); box.hidden = true; box.className = "band"; box.onclick = null; box.innerHTML = ""; }
-// Beispielkarten der Sorte aus allen gewählten Packs – welches davon du hast, bleibt bis zum Öffnen offen
-function chaosBeispiele(t) {
+function chaosZu() { stille(); schlafen(); const box = $("#band"); box.hidden = true; box.className = "band"; box.onclick = null; box.innerHTML = ""; }
+// Beispielkarten der Sorte aus allen gewählten Packs – welches davon du hast, bleibt bis zum Öffnen offen.
+// Jedes Mal andere: aus den coolsten Karten der Sorte gelost, was zuletzt zu sehen war, kommt erst wieder, wenn alle dran waren.
+function chaosBeispiele(t, n = 4) {
   const c = S.cubes.find(x => x.id === (S.drafts.find(d => d.id === S.draftId) || {}).cube && x.packs);
   if (!c) return [];
-  return chaosPacks(c).filter(p => p.t === t).flatMap(p => (HIGHLIGHTS[`${t}|${p.n}`] || []).map(n => c.karten.find(k => vorne(k.name) === n && p.k.includes(k.id)))).filter(Boolean);
+  const packs = chaosPacks(c).filter(p => p.t === t), ids = new Set(packs.flatMap(p => p.k)), stars = new Set(packs.flatMap(p => HIGHLIGHTS[`${t}|${p.n}`] || []));
+  const cool = k => (k.wert || 0) + ({mythic: .35, special: .35, bonus: .35, rare: .18}[k.seltenheit] || 0) + (k.kreatur ? .05 : 0) + (stars.has(vorne(k.name)) ? .4 : 0) - (k.land ? .8 : 0) - (/Signet|Talisman/.test(k.name) ? .4 : 0);
+  const topf = c.karten.filter(k => ids.has(k.id)).sort((a, b) => cool(b) - cool(a)).slice(0, 16);
+  let alle = {}; try { alle = JSON.parse(localStorage.getItem("chaos-gezeigt") || "{}"); } catch (e) {}
+  let war = (alle[t] || []).filter(i => topf.some(k => k.id === i)), frei = topf.filter(k => !war.includes(k.id));
+  if (frei.length < n) { const letzte = war.slice(-n); frei = topf.filter(k => !letzte.includes(k.id)); war = letzte; }
+  const wahl = frei.map(k => [Math.random(), k]).sort((a, b) => a[0] - b[0]).slice(0, n).map(x => x[1]);
+  alle[t] = [...war, ...wahl.map(k => k.id)]; try { localStorage.setItem("chaos-gezeigt", JSON.stringify(alle)); } catch (e) {}
+  return wahl;
 }
 function chaosBuzzern(nr) {
   zeichneDraft(false);
@@ -1331,12 +1342,12 @@ function chaosBuzzern(nr) {
   box.hidden = false;
   const fenster = box.querySelector(".band-fenster"), breite = Math.round(Math.min(170, innerWidth * .42, innerHeight * .19));
   box.style.setProperty("--pack", breite + "px");
-  const ruhe = [...alle, ...alle, ...alle].sort(() => Math.random() - .5).slice(0, 7);
-  fenster.innerHTML = `<div class="band-reihe" style="gap:18px;transform:translate3d(${innerWidth / 2 - 3 * (breite + 18) - breite / 2}px,0,0)">${ruhe.map(x => `<img src="chaos/${esc(x)}.jpg" alt="" style="width:${breite}px">`).join("")}</div>`;
+  bandRuhe(fenster, alle, {breite});
   box.querySelector("#band_los").onclick = ev => {
     ev.stopPropagation(); ev.currentTarget.removeAttribute("id"); ev.currentTarget.disabled = true;      // bleibt als Platzhalter, sonst springt alles
-    const dauer = 7300 + Math.random() * 900;
+    const dauer = 6600 + Math.random() * 700;
     wecken(); klang.buzzer(dauer / 1000);
+    setTimeout(() => { if (!tonLaeuft() && !box.hidden) hinweis("Der Ton ist noch gesperrt. Tipp zweimal auf das Lautsprecher-Symbol.", 4000); }, 1500);
     box.classList.add("faehrt"); box.querySelector(".band-text").style.visibility = "hidden";
     // Überspringen erst nach ein paar Sekunden, sonst beendet ein doppeltes Tippen auf den Buzzer das Band sofort
     const start = Date.now();
@@ -1344,7 +1355,7 @@ function chaosBuzzern(nr) {
     bandFahren(fenster, alle, p.b, {breite, dauer, tick: klang.tick}).then(async () => {
       klang.halt();
       box.onclick = null; box.classList.remove("faehrt"); box.classList.add("steht");
-      const karten = chaosBeispiele(p.t).slice(0, 4), letzte = nr + 1 >= packs.length;
+      const karten = chaosBeispiele(p.t), letzte = nr + 1 >= packs.length;
       sichern(undefined, nr + 1);
       await pause(1100);                                   // kurz stehen lassen, dann fährt der Booster nach unten
       if (box.hidden) return;
@@ -1361,7 +1372,7 @@ function chaosBuzzern(nr) {
       karten.forEach((_, i) => setTimeout(() => !box.hidden && box.classList.contains("gelandet") && klang.karte(i), 450 + i * 150));
       const reihe = box.querySelector(".band-karten");
       if (reihe) reihe.onclick = e => { const k = e.target.closest(".karte"); if (k) zoom(karten.find(x => x.id === k.dataset.id)); };
-      box.querySelector("#band_weiter").onclick = () => chaosBuzzern(nr + 1);
+      box.querySelector("#band_weiter").onclick = () => { wecken(); chaosBuzzern(nr + 1); };
     });
   };
 }
@@ -1382,10 +1393,15 @@ function chaosUebersicht() {
 function chaosAuf(b) {
   const box = $("#band");
   box.className = "band";
-  box.innerHTML = `<p class="band-titel">Pack ${S.a.runde + 1} von ${S.a.runden}</p><img class="band-pack" src="chaos/${esc(b.b)}.jpg" alt="">
-    <div class="band-text"><b style="color:${esc(b.c)}">${esc(b.t)}</b>${b.u ? `<span>${esc(b.u)}</span>` : ""}<p>${esc(b.i)}</p></div><button type="button" class="gross" id="band_auf">Pack öffnen</button>`;
+  box.innerHTML = `<p class="band-titel">Pack ${S.a.runde + 1} von ${S.a.runden}</p><div class="riss"></div>
+    <div class="band-text"><b style="color:${esc(b.c)}">${esc(b.t)}</b>${b.u ? `<span>${esc(b.u)}</span>` : ""}<p>Zieh mit dem Finger nach rechts und reiß das Pack auf.</p></div><button type="button" class="gross" id="band_auf">Pack öffnen</button>`;
   box.hidden = false;
-  box.querySelector("#band_auf").onclick = () => { wecken(); klang.oeffnen(); chaosZu(); };
+  const karten = S.a.paket.filter(k => k.bild && !k.land).sort((x, y) => (y.wert || 0) - (x.wert || 0)).slice(0, 5).map(k => esc(k.bild));
+  const pack = box.querySelector(".riss"), knopf = box.querySelector("#band_auf");
+  pack.addEventListener("pointerdown", wecken); pack.addEventListener("pointerup", wecken);      // das iPhone gibt den Ton erst beim Loslassen frei
+  const bau = packBauen(pack, {bild: `chaos/${b.b}.jpg`, farbe: b.c, karten, riss: klang.riss, offen: () => { klang.offen(); box.classList.add("auf"); }});
+  knopf.onclick = () => { wecken(); knopf.disabled = true; bau.then(x => x.oeffnen()); };
+  bau.then(x => x.ende).then(() => { if (box.contains(pack)) chaosZu(); });
 }
 // Der USB-Buzzer drückt Enter
 addEventListener("keydown", ev => {
