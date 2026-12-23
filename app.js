@@ -327,7 +327,7 @@ async function chaosNeu() {
   try {
     const x = (await (await fetch("cubes/index.json", {cache: "no-cache"})).json()).find(e => e.id === c.id);
     if (!x || !x.zeit || x.zeit <= (c.zeit || 0) + 1 || S.ansicht !== "start" || S.laedt.has(c.id)) return;
-    const box = blatt(`<h2>Chaos Draft ist neu</h2><p class="klein-text">Alle Karten haben jetzt die passende Ausgabe zu ihrer Sorte, und jede Sorte hat vier Packs zur Wahl. Am besten im WLAN laden, es sind rund ${x.mb || 120} MB Bilder. Deine Drafts bleiben.</p><button type="button" class="gross" id="cn_los">Jetzt laden</button>`);
+    const box = blatt(`<h2>Chaos Draft ist neu</h2><p class="klein-text">${esc(x.neu || "Es gibt eine neue Fassung. Deine Drafts bleiben.")}</p><button type="button" class="gross" id="cn_los">Jetzt laden</button>`);
     box.querySelector("#cn_los").onclick = async () => { blattZu(); try { aufnehmen(await (await fetch("cubes/" + x.datei)).json()); } catch (e) { hinweis("Laden fehlgeschlagen: " + e.message, 5000); } };
   } catch (e) {}
 }
