@@ -5,6 +5,7 @@ const $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
 const pause = ms => new Promise(r => setTimeout(r, ms));
 import {bandFahren} from "./chaos/band.js";
+import {HIGHLIGHTS} from "./chaos/highlights.js";
 const SCRYFALL = "https://api.scryfall.com";
 const BILDER = "karten-bilder-v1";
 const FARBEN = {W: "var(--W)", U: "var(--U)", B: "var(--B)", R: "var(--R)", G: "var(--G)"};
@@ -1221,18 +1222,18 @@ function zeichneTisch(c) {
       const r = await rufe("neu", {paket: c, tisch: {...T, seed: 1 + Math.floor(Math.random() * 1e9)}});
       blattZu();
       S.draftId = r.a.id; S.z = r.z; S.a = r.a; S.auswahl = [];
-      await sichern(c.id);
-      zeichneDraft(true);
+      await sichern(c.id, c.packs ? 0 : undefined);
+      c.packs ? chaosBuzzern(0) : zeichneDraft(true);
     } catch (e) { b.disabled = false; b.textContent = "Los"; hinweis(e.message, 6000); }
   };
 }
 
 // Jeder Stand wird sofort gespeichert – ein Draft geht nie verloren
-async function sichern(cubeId) {
+async function sichern(cubeId, gebuzzert) {
   const a = S.a, alt = S.drafts.find(d => d.id === a.id) || {};
   const stand = a.fertig ? (a.mein_deck ? "fertig · Deck gebaut" : "fertig · Deck bauen") : `Paket ${a.runde + 1} · Pick ${a.pick_nr}`;
   const rec = {id: a.id, name: a.name, format: a.format, cube: cubeId || alt.cube, zeit: alt.zeit || Date.now(), aktualisiert: Date.now(),
-    exportiert: alt.exportiert || 0, fertig: a.fertig, stand, z: S.z};
+    exportiert: alt.exportiert || 0, fertig: a.fertig, stand, z: S.z, gebuzzert: gebuzzert ?? alt.gebuzzert};
   await lege("drafts", rec);
   const i = S.drafts.findIndex(d => d.id === rec.id);
   if (i >= 0) S.drafts[i] = rec; else S.drafts.unshift(rec);
@@ -1242,6 +1243,8 @@ async function oeffneDraft(id) {
   try {
     const r = await rufe("ansicht", {z: d.z});
     S.draftId = id; S.z = r.z; S.a = r.a; S.auswahl = []; S.D = null;
+    // Beim Buzzern unterbrochen? Dann geht es beim nächsten Pack weiter
+    if (!r.a.fertig && r.a.booster && d.gebuzzert < r.a.runden) return chaosBuzzern(d.gebuzzert);
     r.a.fertig ? zeigeDeck() : zeichneDraft(false);
   } catch (e) { hinweis(e.message, 5000); }
 }
@@ -1261,7 +1264,7 @@ function zeichneDraft(neu) {
   zeile.hidden = !b;
   if (b) { zeile.style.color = b.c; zeile.textContent = b.t + (b.u ? " · " + b.u : ""); }
   zeichneWahl();
-  if (b && b.eigen && neu) chaosBand(b);
+  if (b && b.eigen && neu) chaosAuf(b);
 }
 function zeichneWahl() {
   const a = S.a;
@@ -1294,22 +1297,73 @@ $("#d_paket").addEventListener("click", ev => {
 lupe($("#d_paket"), id => S.a.paket.find(k => k.id === id));
 $("#d_nehmen").onclick = () => nimm();
 $("#d_auto").onclick = () => nimm(true);
-// Chaos Draft: vor jeder Runde fährt das Booster-Band und hält auf deinem Pack
-function chaosBand(b) {
-  const box = $("#band");
-  box.innerHTML = `<p class="band-titel">Pack ${S.a.runde + 1} von ${S.a.runden}</p><div class="band-bahn"><div class="band-fenster"></div><i class="band-rahmen"></i></div>
-    <div class="band-text"></div><button type="button" class="gross" id="band_auf" hidden>Pack öffnen</button>`;
-  box.hidden = false;
-  const fenster = box.querySelector(".band-fenster"), breite = Math.min(170, Math.round(innerWidth * .42));
-  box.style.setProperty("--pack", breite + "px");
-  box.onclick = () => fenster.bandSchluss && fenster.bandSchluss();
-  bandFahren(fenster, b.alle, b.b, {breite, dauer: 4600}).then(() => {
-    box.classList.add("steht");
-    box.querySelector(".band-text").innerHTML = `<b style="color:${esc(b.c)}">${esc(b.t)}</b>${b.u ? `<span>${esc(b.u)}</span>` : ""}<p>${esc(b.i)}</p>`;
-    const k = box.querySelector("#band_auf"); k.hidden = false;
-    k.onclick = ev => { ev.stopPropagation(); box.hidden = true; box.classList.remove("steht"); box.innerHTML = ""; };
-  });
+// Chaos Draft wie am Event: erst buzzerst du alle deine Packs, dann wird gedraftet
+function chaosTisch() { try { return JSON.parse(S.z).chaos || []; } catch (e) { return []; } }
+function chaosZu() { const box = $("#band"); box.hidden = true; box.className = "band"; box.onclick = null; box.innerHTML = ""; }
+// Beispielkarten der Sorte aus allen gewählten Packs – welches davon du hast, bleibt bis zum Öffnen offen
+function chaosBeispiele(t) {
+  const c = S.cubes.find(x => x.id === (S.drafts.find(d => d.id === S.draftId) || {}).cube && x.packs);
+  if (!c) return [];
+  return chaosPacks(c).filter(p => p.t === t).flatMap(p => (HIGHLIGHTS[`${t}|${p.n}`] || []).map(n => c.karten.find(k => vorne(k.name) === n && p.k.includes(k.id)))).filter(Boolean);
 }
+function chaosBuzzern(nr) {
+  zeichneDraft(false);
+  const packs = chaosTisch().map(r => r[0]), box = $("#band");
+  if (!packs.length) return;
+  if (nr >= packs.length) return chaosUebersicht();
+  const p = packs[nr], alle = S.a.booster.alle;
+  box.className = "band";
+  box.innerHTML = `<p class="band-titel">Dein Pack ${nr + 1} von ${packs.length}</p><div class="band-bahn"><div class="band-fenster"></div><i class="band-rahmen"></i></div>
+    <div class="band-text"><p>Drück den Buzzer!</p></div><button type="button" class="buzzer" id="band_los">Buzzer</button>`;
+  box.hidden = false;
+  const fenster = box.querySelector(".band-fenster"), breite = Math.round(Math.min(170, innerWidth * .42, innerHeight * .19));
+  box.style.setProperty("--pack", breite + "px");
+  const ruhe = [...alle, ...alle, ...alle].sort(() => Math.random() - .5).slice(0, 7);
+  fenster.innerHTML = `<div class="band-reihe" style="gap:18px;transform:translate3d(${innerWidth / 2 - 3 * (breite + 18) - breite / 2}px,0,0)">${ruhe.map(x => `<img src="chaos/${esc(x)}.jpg" alt="" style="width:${breite}px">`).join("")}</div>`;
+  box.querySelector("#band_los").onclick = ev => {
+    ev.stopPropagation(); ev.currentTarget.remove();
+    box.classList.add("faehrt"); box.querySelector(".band-text").innerHTML = "";
+    box.onclick = () => fenster.bandSchluss && fenster.bandSchluss();
+    bandFahren(fenster, alle, p.b, {breite, dauer: 4600}).then(async () => {
+      box.onclick = null; box.classList.remove("faehrt"); box.classList.add("steht");
+      const karten = chaosBeispiele(p.t), letzte = nr + 1 >= packs.length;
+      box.querySelector(".band-text").innerHTML = `<b style="color:${esc(p.c)}">${esc(p.t)}</b><p>${esc(p.i)}</p>`;
+      box.insertAdjacentHTML("beforeend", `${karten.length ? `<div class="band-karten"><p>Das könnte drin sein</p><div>${karten.slice(0, 4).map(k => karteHtml(k)).join("")}</div></div>` : ""}
+        <button type="button" class="gross" id="band_weiter">${letzte ? "Alle deine Packs" : `Weiter zu Pack ${nr + 2}`}</button>`);
+      const reihe = box.querySelector(".band-karten");
+      if (reihe) reihe.onclick = e => { const k = e.target.closest(".karte"); if (k) zoom(karten.find(x => x.id === k.dataset.id)); };
+      box.querySelector("#band_weiter").onclick = () => chaosBuzzern(nr + 1);
+      await sichern(undefined, nr + 1);
+    });
+  };
+}
+// Alle Packs sind gezogen: deine drei, dazu die der anderen
+function chaosUebersicht() {
+  const tisch = chaosTisch(), box = $("#band"), bild = p => `<img src="chaos/${esc(p.b)}.jpg" alt="${esc(p.t)}">`;
+  const andere = Array.from({length: S.a.spieler || (tisch[0] || []).length}, (_, s) => s).slice(1);
+  box.className = "band uebersicht";
+  box.innerHTML = `<p class="band-titel">Deine Packs</p>
+    <div class="band-meine">${tisch.map((r, i) => `<figure>${bild(r[0])}<figcaption>${i + 1}. ${esc(r[0].t)}</figcaption></figure>`).join("")}</div>
+    <p class="band-titel klein">Am Tisch</p>
+    <div class="band-andere">${andere.map(s => `<div><span>Bot ${s}</span>${tisch.map(r => bild(r[s])).join("")}</div>`).join("")}</div>
+    <button type="button" class="gross" id="band_weiter">Draft starten</button>`;
+  box.hidden = false; box.scrollTop = 0;
+  box.querySelector("#band_weiter").onclick = () => chaosAuf(S.a.booster);
+}
+// Zu Beginn jeder Runde: das nächste deiner gezogenen Packs öffnen
+function chaosAuf(b) {
+  const box = $("#band");
+  box.className = "band";
+  box.innerHTML = `<p class="band-titel">Pack ${S.a.runde + 1} von ${S.a.runden}</p><img class="band-pack" src="chaos/${esc(b.b)}.jpg" alt="">
+    <div class="band-text"><b style="color:${esc(b.c)}">${esc(b.t)}</b>${b.u ? `<span>${esc(b.u)}</span>` : ""}<p>${esc(b.i)}</p></div><button type="button" class="gross" id="band_auf">Pack öffnen</button>`;
+  box.hidden = false;
+  box.querySelector("#band_auf").onclick = chaosZu;
+}
+// Der USB-Buzzer drückt Enter
+addEventListener("keydown", ev => {
+  if ($("#band").hidden || ev.repeat || !$("#zoom").hidden || (ev.key !== "Enter" && ev.key !== " ")) return;
+  const k = $("#band_los") || $("#band_weiter") || $("#band_auf"); if (k) { ev.preventDefault(); k.click(); }
+});
 let sperre = false;
 async function nimm(auto = false) {
   if (sperre || !S.a || S.a.fertig) return;
