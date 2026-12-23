@@ -114,7 +114,7 @@ function zoom(k) {
   if (!k) return;
   const text = `<div class="ersatz-gross"><b>${esc(k.name)}</b><span>${esc(k.mana || "")} · ${esc(k.typ || "")}</span><span>${esc(k.text || "").replace(/\n/g, "<br>")}</span></div>`;
   const seite = u => `<div class="zoom-karte">${text}${u ? `<img src="${esc(u)}" alt="${esc(k.name)}" onerror="this.remove()">` : ""}</div>`;
-  $("#zoom").innerHTML = seite(k.bild) + (k.bild_rueck ? seite(k.bild_rueck) : "");
+  $("#zoom").innerHTML = seite(k.bild) + (k.bild_rueck ? seite(k.bild_rueck) : "") + (k.ausgabe ? `<p class="zoom-ausgabe">${esc(k.ausgabe)}</p>` : "");
   $("#zoom").classList.toggle("zwei", !!k.bild_rueck);
   $("#zoom").hidden = false;
 }
@@ -128,11 +128,11 @@ async function ladeAlles() {
   if (!S.cubes.some(c => c.id === S.wahl)) S.wahl = (S.cubes[0] || {}).id || null;
 }
 function cubeInfo(c) {
-  const fmt = c.packs ? `${c.packs.length} Packs` : c.format === "commander" ? "Commander" : "Vintage";
+  const fmt = c.packs ? `${chaosPacks(c).length} von ${c.packs.length} Packs gewählt` : c.format === "commander" ? "Commander" : "Vintage";
   const l = S.laedt.get(c.id);
   if (l) return `${esc(l.text)}<span class="balken"><i style="width:${Math.round(100 * l.wert / Math.max(1, l.gesamt))}%"></i></span>`;
   const b = c.bilder || {};
-  return `${fmt} · ${c.karten.length}${b.gesamt && b.da < b.gesamt ? ` · Bilder ${b.da}/${b.gesamt}` : ""}`;
+  return `${fmt}${c.packs ? "" : " · " + c.karten.length}${b.gesamt && b.da < b.gesamt ? ` · Bilder ${b.da}/${b.gesamt}` : ""}`;
 }
 function zeichneStart() {
   zeige("start");
@@ -217,8 +217,9 @@ function cubeMenue(c) {
     <button type="button" class="quelle" id="m_bilder">${ICON.laden}<span><b>${S.laedt.has(c.id) ? "Laden neu starten" : "Bilder laden"}</b><small>${S.laedt.has(c.id) ? "falls es hängt – fertige Bilder bleiben" : "im WLAN, danach offline"}</small></span></button>
     <button type="button" class="quelle" id="m_weg">${ICON.weg}<span><b>Vom iPhone löschen</b><small>deine Drafts bleiben</small></span></button>`);
   box.querySelector("#m_liste").onclick = () => c.packs ? chaosBlatt(c) : listeBlatt(c);
-  if (c.packs) box.querySelector("#m_liste small").textContent = "alle 18 Sorten mit ihren zwei Packs, Karte antippen zeigt das Bild";
-  box.querySelector("#m_druck").onclick = () => druckBlatt(c);
+  if (c.packs) box.querySelector("#m_liste small").textContent = "je Sorte 4 Vorschläge ansehen und 2 auswählen";
+  if (c.packs) { box.querySelector("#m_liste b").textContent = "Packs aussuchen"; box.querySelector("#m_druck b").textContent = "Druckliste"; box.querySelector("#m_druck small").textContent = "alle Karten deiner gewählten Packs, mit passender Ausgabe"; }
+  box.querySelector("#m_druck").onclick = () => c.packs ? chaosDruck(c) : druckBlatt(c);
   box.querySelector("#m_bilder").onclick = () => { blattZu(); bilderLaden(c); };
   let sicher = false;
   box.querySelector("#m_weg").onclick = async ev => {
@@ -308,6 +309,25 @@ function listeAufnehmen(name, text) {
 const LAUF = new Map();
 function neuerLauf(id) { const n = (LAUF.get(id) || 0) + 1; LAUF.set(id, n); return () => LAUF.get(id) === n; }
 
+// Neue Fassung mit anderen Bildern: die alten löschen, wenn kein anderer Cube sie braucht
+async function alteBilderWeg(alt) {
+  try {
+    const bilder = c => (c.karten || []).flatMap(k => [k.bild, k.bild_rueck]).filter(Boolean);
+    const gebraucht = new Set(S.cubes.flatMap(bilder)), cache = await caches.open(BILDER);
+    for (const u of new Set(bilder(alt))) if (!gebraucht.has(u)) await cache.delete(u);
+  } catch (e) {}
+}
+// Gibt es vom Chaos Draft eine neuere Fassung als die auf dem iPhone? Dann einmal beim Öffnen anbieten.
+async function chaosNeu() {
+  const c = S.cubes.find(x => x.packs); if (!c || !navigator.onLine) return;
+  try {
+    const x = (await (await fetch("cubes/index.json", {cache: "no-cache"})).json()).find(e => e.id === c.id);
+    if (!x || !x.zeit || x.zeit <= (c.zeit || 0) + 1 || S.ansicht !== "start" || S.laedt.has(c.id)) return;
+    const box = blatt(`<h2>Chaos Draft ist neu</h2><p class="klein-text">Alle Karten haben jetzt die passende Ausgabe zu ihrer Sorte, und jede Sorte hat vier Packs zur Wahl. Am besten im WLAN laden, es sind rund ${x.mb || 120} MB Bilder. Deine Drafts bleiben.</p><button type="button" class="gross" id="cn_los">Jetzt laden</button>`);
+    box.querySelector("#cn_los").onclick = async () => { blattZu(); try { aufnehmen(await (await fetch("cubes/" + x.datei)).json()); } catch (e) { hinweis("Laden fehlgeschlagen: " + e.message, 5000); } };
+  } catch (e) {}
+}
+
 async function aufnehmen(p) {
   const id = p.id || (p.name || "cube").toLowerCase().replace(/[^a-z0-9]+/g, "-");
   const aktiv = neuerLauf(id);
@@ -331,15 +351,17 @@ async function aufnehmen(p) {
     }
     if (!aktiv()) return;                 // inzwischen neu gestartet
     if (!karten.length) throw new Error("Der Cube enthält keine Karten.");
+    const vorher = await hole("cubes", id).catch(() => null);
     const c = {id, name: p.name, format: p.format, karten, syn: p.syn || {}, themen: p.themen || [], staemme: p.staemme || [],
       archetypen: p.archetypen || {}, mono: p.mono !== false, spieler: p.spieler || 8, runden: p.runden || 3,
-      groesse: p.groesse || (p.format === "commander" ? 20 : 15), packs: p.packs || null, quelle: p.quelle || "", zeit: p.zeit || Date.now() / 1000,
+      groesse: p.groesse || (p.format === "commander" ? 20 : 15), packs: p.packs || null, auswahl: p.packs ? (vorher && vorher.auswahl) || {} : undefined, quelle: p.quelle || "", zeit: p.zeit || Date.now() / 1000,
       zeit_geladen: Date.now(), bilder: {da: 0, gesamt: 0}};
     await lege("cubes", c);
     if (!aktiv()) return;
     S.laedt.delete(id);
     await ladeAlles();
     zeichneStart();
+    if (p.packs && vorher) alteBilderWeg(vorher);
     await bilderLaden(c);
   } catch (e) {
     if (!aktiv()) return;
@@ -975,28 +997,63 @@ function standardProBooster(hat, booster, groesse, format) {
   return Object.fromEntries(FACH_NAME.map(([f], i) => [f, n[i]]));
 }
 
-// Chaos Draft: jede Sorte mit ihren zwei Packs, Karte antippen zeigt sie groß
+// Chaos Draft: je Sorte vier Vorschläge, zwei davon kommen in den Draft. Ohne eigene Auswahl sind es Pack 1 und 2.
+const chaosWahl = (c, t) => (c.auswahl || {})[t] || [1, 2];
+const chaosPacks = c => c.packs.filter(p => chaosWahl(c, p.t).includes(p.n));
+const packName = p => `Pack ${p.n}${p.u ? " · " + p.u : ""}`;
 function chaosBlatt(c) {
   const byId = Object.fromEntries(c.karten.map(k => [k.id, k])), sorten = [...new Set(c.packs.map(p => p.t))];
-  const farbe = Object.fromEntries(W_FARBEN);
-  let akt = 0;
-  const box = blatt(`<h2>Chaos Draft</h2><p class="klein-text">${sorten.length} Sorten mit je zwei Packs. Tipp auf eine Sorte, dann auf eine Karte, dann siehst du sie groß.</p>
-    <div class="ch-sorten">${sorten.map((t, i) => { const p = c.packs.find(x => x.t === t); return `<button type="button" data-s="${i}" aria-label="${esc(t)}"><img src="chaos/${esc(p.b)}.jpg" alt="" loading="lazy"></button>`; }).join("")}</div>
-    <div id="ch_inhalt"></div><button type="button" class="gross" id="ch_kopie">Packliste kopieren</button>`);
-  const reihe = Object.keys(farbe), fach = k => fachVon(k, c.format);
+  const reihe = Object.keys(Object.fromEntries(W_FARBEN)), fach = k => fachVon(k, c.format);
+  let akt = 0, nr = chaosWahl(c, sorten[0])[0] || 1;
+  const box = blatt(`<h2>Packs aussuchen</h2><p class="klein-text">Jede Sorte hat vier Vorschläge. Zwei davon kommen in den Draft.</p>
+    <div class="ch-sorten">${sorten.map((t, i) => { const p = c.packs.find(x => x.t === t); return `<button type="button" data-s="${i}" aria-label="${esc(t)}"><img src="chaos/${esc(p.b)}.jpg" alt="" loading="lazy"><i></i></button>`; }).join("")}</div>
+    <div id="ch_inhalt"></div><button type="button" class="quelle" id="ch_druck">${ICON.datei}<span><b>Druckliste</b><small>alle Karten deiner gewählten Packs, mit passender Ausgabe</small></span></button>
+    <button type="button" class="quelle" id="ch_kopie">${ICON.liste}<span><b>Packliste kopieren</b><small>welche Karten in welches Pack kommen</small></span></button>`);
   const zeichne = () => {
-    box.querySelectorAll("[data-s]").forEach((b, i) => b.setAttribute("aria-pressed", i === akt));
-    const p = c.packs.filter(x => x.t === sorten[akt]);
-    box.querySelector("#ch_inhalt").innerHTML = `<h3 style="color:${esc(p[0].c)}">${esc(p[0].t)}</h3><p class="klein-text">${esc(p[0].i)}</p>` + p.map(x =>
-      `<p class="abschnitt">Pack ${x.n}${x.u ? " · " + esc(x.u) : ""}</p><div class="raster">${x.k.map(i => byId[i]).filter(Boolean).sort((a, b) => reihe.indexOf(fach(a)) - reihe.indexOf(fach(b))).map(k => karteHtml(k)).join("")}</div>`).join("");
+    box.querySelectorAll("[data-s]").forEach((b, i) => {
+      const n = chaosWahl(c, sorten[i]).length;
+      b.setAttribute("aria-pressed", i === akt); b.querySelector("i").textContent = n === 2 ? "" : `${n}/2`;
+    });
+    const t = sorten[akt], alle4 = c.packs.filter(x => x.t === t), w = chaosWahl(c, t), p = alle4.find(x => x.n === nr) || alle4[0], drin = w.includes(p.n);
+    const paar = (p.g || []).filter(g => chaosWahl(c, g.t).includes(g.n));
+    const combo = p.combo ? `<p class="ch-combo${drin && !paar.length ? " fehlt" : ""}"><b>Comboteil: ${esc(p.combo)}</b> Gegenstück: ${p.g.map(g => `${esc(g.name)} (${esc(g.t)}, Pack ${g.n}${chaosWahl(c, g.t).includes(g.n) ? ", gewählt" : ""})`).join(" oder ")}.${drin && !paar.length ? " Davon ist noch keins gewählt." : ""}</p>` : "";
+    box.querySelector("#ch_inhalt").innerHTML = `<h3 style="color:${esc(p.c)}">${esc(t)}</h3><p class="klein-text">${esc(p.i)}</p>
+      <div class="segmente ch-wahl">${alle4.map(x => `<button type="button" data-p="${x.n}" aria-pressed="${x === p}">Pack ${x.n}${w.includes(x.n) ? `<b aria-label="gewählt">✓</b>` : ""}</button>`).join("")}</div>
+      ${p.u ? `<p class="abschnitt">${esc(p.u)}</p>` : ""}${combo}
+      <button type="button" class="gross${drin ? " ch-drin" : ""}" id="ch_nimm">${drin ? "✓ Ist dabei – rausnehmen" : "Dieses Pack nehmen"}</button>
+      <div class="raster">${p.k.map(i => byId[i]).filter(Boolean).sort((a, b) => reihe.indexOf(fach(a)) - reihe.indexOf(fach(b))).map(k => karteHtml(k)).join("")}</div>`;
   };
-  box.querySelector(".ch-sorten").onclick = ev => { const b = ev.target.closest("[data-s]"); if (b) { akt = +b.dataset.s; zeichne(); } };
-  box.querySelector("#ch_inhalt").onclick = ev => { const e = ev.target.closest(".karte"); if (e) zoom(byId[e.dataset.id]); };
+  box.querySelector(".ch-sorten").onclick = ev => { const b = ev.target.closest("[data-s]"); if (b) { akt = +b.dataset.s; nr = chaosWahl(c, sorten[akt])[0] || 1; zeichne(); } };
+  box.querySelector("#ch_inhalt").onclick = async ev => {
+    const e = ev.target.closest(".karte"); if (e) return zoom(byId[e.dataset.id]);
+    const p = ev.target.closest("[data-p]"); if (p) { nr = +p.dataset.p; return zeichne(); }
+    if (!ev.target.closest("#ch_nimm")) return;
+    const t = sorten[akt], w = chaosWahl(c, t);
+    if (!w.includes(nr) && w.length >= 2) return hinweis(`Bei ${t} sind schon Pack ${w.join(" und ")} gewählt. Nimm erst eins davon raus.`, 4500);
+    c.auswahl = {...(c.auswahl || {}), [t]: w.includes(nr) ? w.filter(n => n !== nr) : [...w, nr].sort()};
+    zeichne();
+    try { const da = await hole("cubes", c.id); if (da) { da.auswahl = c.auswahl; await lege("cubes", da); } }
+    catch (e) { hinweis("Die Auswahl konnte nicht gespeichert werden.", 4000); }
+    const live = S.cubes.find(x => x.id === c.id); if (live) live.auswahl = c.auswahl;
+    if (S.ansicht === "start") zeichneStart();
+  };
+  box.querySelector("#ch_druck").onclick = () => chaosDruck(c);
   box.querySelector("#ch_kopie").onclick = async () => {
-    const text = c.packs.map(p => `${p.t} · Pack ${p.n}${p.u ? " (" + p.u + ")" : ""}\n` + p.k.map(i => "1 " + vorne((byId[i] || {}).name || "?")).join("\n")).join("\n\n");
+    const text = chaosPacks(c).map(p => `${p.t} · ${packName(p)}\n` + p.k.map(i => "1 " + vorne((byId[i] || {}).name || "?")).join("\n")).join("\n\n");
     try { await navigator.clipboard.writeText(text); hinweis("Packliste kopiert."); } catch (e) { hinweis("Kopieren geht hier nicht.", 4000); }
   };
   zeichne();
+}
+// Druckliste mit Set und Nummer, damit genau die passende Ausgabe gedruckt wird
+function chaosDruck(c) {
+  const byId = Object.fromEntries(c.karten.map(k => [k.id, k])), packs = chaosPacks(c);
+  const text = packs.flatMap(p => p.k.map(i => byId[i])).filter(Boolean).map(k => `1 ${vorne(k.name)}${k.nr ? ` (${k.set}) ${k.nr}` : ""}`).join("\n");
+  const box = blatt(`<h2>Druckliste</h2><p class="klein-text">${packs.length} Packs, ${text ? text.split("\n").length : 0} Karten. Hinter jeder Karte stehen Set und Nummer der passenden Ausgabe.</p>
+    <textarea class="w-druck" id="cd_text" readonly rows="9">${esc(text)}</textarea><button type="button" class="gross" id="cd_kopieren">Kopieren</button>`);
+  box.querySelector("#cd_kopieren").onclick = async () => {
+    const t = box.querySelector("#cd_text");
+    try { await navigator.clipboard.writeText(text); hinweis("Kopiert – jetzt in proxxied einfügen."); } catch (e) { t.focus(); t.select(); hinweis("Markiert – jetzt kopieren."); }
+  };
 }
 function listeBlatt(c) {
   const gruppen = {};
@@ -1142,14 +1199,14 @@ $("#los").onclick = () => {
 };
 const BOTS = [["leicht", "Leicht"], ["normal", "Normal"], ["stark", "Stark"], ["gemischt", "Gemischt"]];
 function zeichneTisch(c) {
-  if (c.packs) { T.groesse = 15; while (T.spieler * T.runden > c.packs.length) T.spieler > 8 ? T.spieler-- : T.runden--; }
+  if (c.packs) { T.groesse = 15; while (T.spieler * T.runden > chaosPacks(c).length && T.spieler * T.runden > 2) T.spieler > 8 || T.runden === 1 ? T.spieler-- : T.runden--; }
   const benoetigt = T.spieler * T.runden * T.groesse;
   const box = blatt(`<h2>${esc(c.name)}</h2>
     ${[["spieler", "Spieler", v => `${v} (du + ${v - 1})`], ["runden", "Booster", v => `${v} je Spieler`], ["groesse", "Karten", v => `${v} je Booster`], ["picks", "Picks", v => v === 2 ? "2 auf einmal" : "1"]].filter(([f]) => !(c.packs && f === "groesse")).map(([f, l, t]) =>
       `<div class="zeile"><span>${l}</span><span class="stepper"><button type="button" data-f="${f}" data-r="-1" aria-label="weniger">−</button><output>${t(T[f])}</output><button type="button" data-f="${f}" data-r="1" aria-label="mehr">+</button></span></div>`).join("")}
     <div class="feld"><label>Bots</label><div class="segmente">${BOTS.map(([v, t]) => `<button type="button" data-bots="${v}" aria-pressed="${T.bots === v}">${t}</button>`).join("")}</div></div>
     ${benoetigt > c.karten.length ? `<p class="klein-text">Der Cube hat ${c.karten.length} Karten – die Booster werden etwas kleiner.</p>` : ""}
-    ${c.packs ? `<p class="klein-text">Aus ${c.packs.length} Packs zieht der Zufall ${T.spieler * T.runden}, jede Sorte höchstens zweimal. Ist Chain Reaction dabei, steckt auch das Gegenstück der Combo irgendwo.</p>` : ""}
+    ${c.packs ? `<p class="klein-text">Aus deinen ${chaosPacks(c).length} gewählten Packs zieht der Zufall ${T.spieler * T.runden}, jede Sorte höchstens zweimal. Ist Chain Reaction dabei, steckt auch das Gegenstück der Combo irgendwo, wenn es gewählt ist.</p>` : ""}
     <button type="button" class="gross" id="t_los">${motorBereit ? "Los" : "Los (Motor startet …)"}</button>`);
   const grenzen = {spieler: [2, 12], runden: [1, 5], groesse: [8, 20], picks: [1, 2]};
   box.querySelectorAll("[data-f]").forEach(b => b.onclick = () => {
@@ -1449,6 +1506,7 @@ if ("serviceWorker" in navigator) {
 await ladeAlles();
 zeichneStart();
 gcNachtragen();
+chaosNeu();
 // Cubes, deren Bilder noch fehlen, im WLAN still weiterladen – auch wenn das erste Laden abgebrochen wurde
 // (dann steht noch keine Gesamtzahl drin)
 for (const c of S.cubes) if (navigator.onLine && (!c.bilder || !c.bilder.gesamt || c.bilder.da < c.bilder.gesamt)) bilderLaden(c);

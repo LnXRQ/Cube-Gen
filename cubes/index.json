@@ -4,8 +4,9 @@
   "datei": "chaos-draft.cube.json",
   "name": "Chaos Draft",
   "format": "vintage",
-  "karten": 540,
-  "info": "18 Booster-Sorten, 36 Packs"
+  "karten": 1080,
+  "zeit": 1798053901.6334336,
+  "info": "18 Booster-Sorten mit je 4 Packs zur Wahl"
  },
  {
   "id": "vintage-chaos-clash-januar-vintage",

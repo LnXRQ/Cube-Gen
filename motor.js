@@ -15,15 +15,22 @@ sys.modules["sqlite3"] = s
 sys.path.insert(0, "/app")
 from cubegen import draft, handy
 
+def _gewaehlt(p):
+    """Die ausgewählten Packs. Ohne eigene Auswahl sind es Pack 1 und 2 jeder Sorte."""
+    w = p.get("auswahl") or {}
+    return [x for x in p["packs"] if x["n"] in w.get(x["t"], [1, 2])]
+
 def _packs_ziehen(p, spieler, runden, rnd):
-    """Chaos Draft: feste Packs. Zieht so viele wie nötig, jede Sorte höchstens zweimal. Ist ein Chain-Reaction-Pack
+    """Chaos Draft: feste Packs, nur die ausgewählten (je Sorte zwei). Zieht so viele wie nötig. Ist ein Chain-Reaction-Pack
     dabei, kommt auch ein Pack mit dem Gegenstück der Combo mit. Jeder Spieler bekommt möglichst verschiedene Sorten."""
-    alle, n = p["packs"], spieler * runden
+    alle, n = _gewaehlt(p), spieler * runden
     if n > len(alle):
-        raise ValueError(f"Es gibt {len(alle)} Packs, für {spieler} Spieler mit je {runden} Packs braucht es {n}.")
+        raise ValueError(f"Es sind {len(alle)} Packs ausgewählt, für {spieler} Spieler mit je {runden} Packs braucht es {n}.")
     wahl = rnd.sample(range(len(alle)), n)
-    gegen = {("Chain Reaction", 1): [("Block", 2), ("Forbidden", 1)], ("Chain Reaction", 2): [("Forbidden", 2)]}
     art = lambda i: (alle[i]["t"], alle[i]["n"])
+    da_sind = {art(i) for i in range(len(alle))}
+    gegen = {art(i): [(g["t"], g["n"]) for g in x.get("g") or [] if (g["t"], g["n"]) in da_sind] for i, x in enumerate(alle)}
+    gegen = {k: v for k, v in gegen.items() if v}
     fest = set()
     for i in list(wahl):
         moeglich = gegen.get(art(i))
@@ -110,6 +117,8 @@ def aufruf(op, roh):
             seed = int(t.get("seed") or random.randrange(1, 10 ** 9))
             gezogen = _packs_ziehen(p, spieler, runden, random.Random(seed))
             groesse = min(len(x["k"]) for r in gezogen for x in r)
+            drin = {i for x in _gewaehlt(p) for i in x["k"]}
+            karten = [k for k in karten if k["id"] in drin]
             normal = draft._pakete
             draft._pakete = lambda *a, **k: [[list(x["k"]) for x in r] for r in gezogen]
             try:
