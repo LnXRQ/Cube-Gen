@@ -34,9 +34,8 @@ def _alter(p, zuletzt):
 def _packs_mischen(p, alter, rnd):
     """Übungsmodus: Je Sorte werden die Karten aller vier Packs neu verteilt, Farbe für Farbe und Land für Land, damit
     jedes Pack so ausgewogen bleibt wie vorher. Lange nicht gesehene Karten kommen zusammen in die vorderen Packs.
-    An ihrem Platz bleiben die Gegenstücke der Combos und die Power 9."""
+    An ihrem Platz bleibt die Power 9."""
     k_ = {k["id"]: k for k in p["karten"]}
-    fest = {(g["t"], g["n"], g["name"]) for x in p["packs"] for g in x.get("g") or []}
     aus = []
     for t in dict.fromkeys(x["t"] for x in p["packs"]):
         packs = [{**x, "k": list(x["k"])} for x in p["packs"] if x["t"] == t]
@@ -49,7 +48,7 @@ def _packs_mischen(p, alter, rnd):
         for x in folge:
             for j, i in enumerate(x["k"]):
                 k = k_[i]
-                if (t, x["n"], k["name"].split(" // ")[0]) in fest or k["name"] in P9:
+                if k["name"] in P9:
                     continue
                 plaetze.setdefault("L" if k["land"] else k["fach"], []).append((x, j))
         for liste in plaetze.values():
@@ -61,8 +60,7 @@ def _packs_mischen(p, alter, rnd):
     return {**p, "packs": aus, "auswahl": {x["t"]: [1, 2, 3, 4] for x in aus}}
 
 def _packs_ziehen(p, spieler, runden, rnd, alter=None):
-    """Chaos Draft: feste Packs, nur die ausgewählten (je Sorte zwei). Zieht so viele wie nötig. Ist ein Chain-Reaction-Pack
-    dabei, kommt auch ein Pack mit dem Gegenstück der Combo mit. Jeder Spieler bekommt möglichst verschiedene Sorten."""
+    """Chaos Draft: feste Packs, nur die ausgewählten (je Sorte zwei). Zieht so viele wie nötig. Jeder Spieler bekommt möglichst verschiedene Sorten."""
     alle, n = _gewaehlt(p), spieler * runden
     if n > len(alle):
         raise ValueError(f"Es sind {len(alle)} Packs ausgewählt, für {spieler} Spieler mit je {runden} Packs braucht es {n}.")
@@ -74,26 +72,6 @@ def _packs_ziehen(p, spieler, runden, rnd, alter=None):
         if len(wahl) < n and je.get(alle[i]["t"], 0) < 2:
             wahl.append(i); je[alle[i]["t"]] = je.get(alle[i]["t"], 0) + 1
     wahl += [i for i in reihe if i not in wahl][:n - len(wahl)]
-    art = lambda i: (alle[i]["t"], alle[i]["n"])
-    da_sind = {art(i) for i in range(len(alle))}
-    gegen = {art(i): [(g["t"], g["n"]) for g in x.get("g") or [] if (g["t"], g["n"]) in da_sind] for i, x in enumerate(alle)}
-    gegen = {k: v for k, v in gegen.items() if v}
-    fest = set()
-    for i in list(wahl):
-        moeglich = gegen.get(art(i))
-        if not moeglich:
-            continue
-        fest.add(i)
-        da = [j for j in wahl if art(j) in moeglich]
-        if da:
-            fest.add(da[0]); continue
-        neu = next(j for j in range(len(alle)) if art(j) in moeglich)
-        raus = [j for j in wahl if j not in fest and art(j) not in gegen]
-        gleich = [j for j in raus if alle[j]["t"] == alle[neu]["t"]]
-        if sum(alle[j]["t"] == alle[neu]["t"] for j in wahl) >= 2 and gleich:
-            raus = gleich
-        if raus:
-            wahl[wahl.index(rnd.choice(raus))] = neu; fest.add(neu)
     for _ in range(300):
         rnd.shuffle(wahl)
         if all(len({alle[wahl[r * spieler + s]]["t"] for r in range(runden)}) == runden for s in range(spieler)):
@@ -180,7 +158,7 @@ def aufruf(op, roh):
                                        seed, picks=max(1, min(3, int(t.get("picks") or 1))), bot_stufe=t.get("bots") or "normal")
             finally:
                 draft._pakete = normal
-            z["chaos"] = [[{f: x[f] for f in ("t", "n", "u", "b", "c", "i")} for x in r] for r in gezogen]
+            z["chaos"] = [[{f: x[f] for f in ("t", "n", "u", "b", "c", "i", "co") if f in x} for x in r] for r in gezogen]
             z["handy"] = True
             z["bunt"] = t.get("packs") == "bunt"
             return _aus(z, gezogen=[i for r in gezogen for x in r for i in x["k"]])
