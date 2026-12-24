@@ -16,9 +16,9 @@ sys.path.insert(0, "/app")
 from cubegen import draft, handy
 
 def _gewaehlt(p):
-    """Die ausgewählten Packs. Ohne eigene Auswahl sind es Pack 1 und 2 jeder Sorte."""
+    """Die ausgewählten Packs. Ohne eigene Auswahl gelten die voreingestellten (std)."""
     w = p.get("auswahl") or {}
-    return [x for x in p["packs"] if x["n"] in w.get(x["t"], [1, 2])]
+    return [x for x in p["packs"] if (x["n"] in w[x["t"]] if x["t"] in w else x.get("std", x["n"] < 3))]
 
 def _packs_ziehen(p, spieler, runden, rnd):
     """Chaos Draft: feste Packs, nur die ausgewählten (je Sorte zwei). Zieht so viele wie nötig. Ist ein Chain-Reaction-Pack

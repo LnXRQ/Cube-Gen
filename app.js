@@ -1001,8 +1001,9 @@ function standardProBooster(hat, booster, groesse, format) {
   return Object.fromEntries(FACH_NAME.map(([f], i) => [f, n[i]]));
 }
 
-// Chaos Draft: je Sorte vier Vorschläge, zwei davon kommen in den Draft. Ohne eigene Auswahl sind es Pack 1 und 2.
-const chaosWahl = (c, t) => (c.auswahl || {})[t] || [1, 2];
+// Chaos Draft: je Sorte vier Vorschläge, zwei davon kommen in den Draft. Ohne eigene Auswahl gelten die voreingestellten (std in der Cube-Datei).
+const chaosStandard = (c, t) => { const l = c.packs.filter(p => p.t === t && p.std).map(p => p.n); return l.length ? l : [1, 2]; };
+const chaosWahl = (c, t) => (c.auswahl || {})[t] || chaosStandard(c, t);
 const chaosPacks = c => c.packs.filter(p => chaosWahl(c, p.t).includes(p.n));
 const packName = p => `Pack ${p.n}${p.u ? " · " + p.u : ""}`;
 function chaosBlatt(c) {
