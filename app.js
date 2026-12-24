@@ -1200,7 +1200,10 @@ function listeBlatt(c) {
 }
 
 // ================================================================ Draft starten: der Tisch
-const T = {spieler: 8, runden: 3, groesse: 15, picks: 1, bots: "normal"};
+const T = {spieler: 8, runden: 3, groesse: 15, picks: 1, bots: "normal", packs: "bunt"};
+try { if (localStorage.getItem("chaos-packs") === "event") T.packs = "event"; } catch (e) {}
+// Karten der letzten beiden Chaos Drafts: Die Auslosung nimmt zuerst Packs, deren Karten länger nicht dran waren
+const chaosZuletzt = () => { try { return JSON.parse(localStorage.getItem("chaos-zuletzt")) || []; } catch (e) { return []; } };
 $("#los").onclick = () => {
   const c = S.cubes.find(x => x.id === S.wahl); if (!c) return;
   Object.assign(T, {spieler: Math.min(12, c.spieler || 8), runden: c.runden || 3, groesse: c.groesse || 15,
@@ -1209,14 +1212,15 @@ $("#los").onclick = () => {
 };
 const BOTS = [["leicht", "Leicht"], ["normal", "Normal"], ["stark", "Stark"], ["gemischt", "Gemischt"]];
 function zeichneTisch(c) {
-  if (c.packs) { T.groesse = 15; while (T.spieler * T.runden > chaosPacks(c).length && T.spieler * T.runden > 2) T.spieler > 8 || T.runden === 1 ? T.spieler-- : T.runden--; }
+  if (c.packs) { T.groesse = 15; const da = T.packs === "bunt" ? c.packs.length / 2 : chaosPacks(c).length; while (T.spieler * T.runden > da && T.spieler * T.runden > 2) T.spieler > 8 || T.runden === 1 ? T.spieler-- : T.runden--; }
   const benoetigt = T.spieler * T.runden * T.groesse;
   const box = blatt(`<h2>${esc(c.name)}</h2>
     ${[["spieler", "Spieler", v => `${v} (du + ${v - 1})`], ["runden", "Booster", v => `${v} je Spieler`], ["groesse", "Karten", v => `${v} je Booster`], ["picks", "Picks", v => v === 2 ? "2 auf einmal" : "1"]].filter(([f]) => !(c.packs && f === "groesse")).map(([f, l, t]) =>
       `<div class="zeile"><span>${l}</span><span class="stepper"><button type="button" data-f="${f}" data-r="-1" aria-label="weniger">−</button><output>${t(T[f])}</output><button type="button" data-f="${f}" data-r="1" aria-label="mehr">+</button></span></div>`).join("")}
     <div class="feld"><label>Bots</label><div class="segmente">${BOTS.map(([v, t]) => `<button type="button" data-bots="${v}" aria-pressed="${T.bots === v}">${t}</button>`).join("")}</div></div>
     ${benoetigt > c.karten.length ? `<p class="klein-text">Der Cube hat ${c.karten.length} Karten – die Booster werden etwas kleiner.</p>` : ""}
-    ${c.packs ? `<p class="klein-text">Aus deinen ${chaosPacks(c).length} gewählten Packs zieht der Zufall ${T.spieler * T.runden}, jede Sorte höchstens zweimal. Ist Chain Reaction dabei, steckt auch das Gegenstück der Combo irgendwo, wenn es gewählt ist.</p>` : ""}
+    ${c.packs ? `<div class="feld"><label>Packs</label><div class="segmente">${[["bunt", "Bunt gemischt"], ["event", "Wie am Event"]].map(([v, t]) => `<button type="button" data-packs="${v}" aria-pressed="${T.packs === v}">${t}</button>`).join("")}</div></div>
+    <p class="klein-text">${T.packs === "bunt" ? "Zum Üben: Die Karten jeder Sorte werden für jeden Draft neu auf die Packs verteilt, auch die aus deinen nicht gewählten Packs. Was zuletzt dran war, kommt möglichst nicht gleich wieder." : `Genau deine ${chaosPacks(c).length} gewählten Packs, so wie du sie druckst. ${T.spieler * T.runden} davon werden gelost, darum siehst du vieles wieder.`}</p>` : ""}
     <button type="button" class="gross" id="t_los">${motorBereit ? "Los" : "Los (Motor startet …)"}</button>`);
   const grenzen = {spieler: [2, 12], runden: [1, 5], groesse: [8, 20], picks: [1, 2]};
   box.querySelectorAll("[data-f]").forEach(b => b.onclick = () => {
@@ -1225,11 +1229,13 @@ function zeichneTisch(c) {
     zeichneTisch(c);
   });
   box.querySelectorAll("[data-bots]").forEach(b => b.onclick = () => { T.bots = b.dataset.bots; zeichneTisch(c); });
+  box.querySelectorAll("[data-packs]").forEach(b => b.onclick = () => { T.packs = b.dataset.packs; try { localStorage.setItem("chaos-packs", T.packs); } catch (e) {} zeichneTisch(c); });
   box.querySelector("#t_los").onclick = async ev => {
     if (c.packs) wecken();
     const b = ev.currentTarget; b.disabled = true; b.textContent = "Booster werden gepackt …";
     try {
-      const r = await rufe("neu", {paket: c, tisch: {...T, seed: 1 + Math.floor(Math.random() * 1e9)}});
+      const r = await rufe("neu", {paket: c, tisch: {...T, zuletzt: c.packs ? chaosZuletzt() : [], seed: 1 + Math.floor(Math.random() * 1e9)}});
+      if (r.gezogen) try { localStorage.setItem("chaos-zuletzt", JSON.stringify([r.gezogen, ...chaosZuletzt()].slice(0, 2))); } catch (e) {}
       blattZu();
       S.draftId = r.a.id; S.z = r.z; S.a = r.a; S.auswahl = [];
       await sichern(c.id, c.packs ? 0 : undefined);
@@ -1325,7 +1331,8 @@ function chaosZu() { stille(); schlafen(); const box = $("#band"); box.hidden = 
 function chaosBeispiele(t, n = 4) {
   const c = S.cubes.find(x => x.id === (S.drafts.find(d => d.id === S.draftId) || {}).cube && x.packs);
   if (!c) return [];
-  const packs = chaosPacks(c).filter(p => p.t === t), ids = new Set(packs.flatMap(p => p.k)), stars = new Set(packs.flatMap(p => HIGHLIGHTS[`${t}|${p.n}`] || []));
+  let bunt = false; try { bunt = JSON.parse(S.z).bunt; } catch (e) {}
+  const packs = (bunt ? c.packs : chaosPacks(c)).filter(p => p.t === t), ids = new Set(packs.flatMap(p => p.k)), stars = new Set(packs.flatMap(p => HIGHLIGHTS[`${t}|${p.n}`] || []));
   const cool = k => (k.wert || 0) + ({mythic: .35, special: .35, bonus: .35, rare: .18}[k.seltenheit] || 0) + (k.kreatur ? .05 : 0) + (stars.has(vorne(k.name)) ? .4 : 0) - (k.land ? .8 : 0) - (/Signet|Talisman/.test(k.name) ? .4 : 0);
   const topf = c.karten.filter(k => ids.has(k.id)).sort((a, b) => cool(b) - cool(a)).slice(0, 16);
   let alle = {}; try { alle = JSON.parse(localStorage.getItem("chaos-gezeigt") || "{}"); } catch (e) {}

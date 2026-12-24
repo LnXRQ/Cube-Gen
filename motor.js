@@ -20,13 +20,60 @@ def _gewaehlt(p):
     w = p.get("auswahl") or {}
     return [x for x in p["packs"] if (x["n"] in w[x["t"]] if x["t"] in w else x.get("std", x["n"] < 3))]
 
-def _packs_ziehen(p, spieler, runden, rnd):
+P9 = {"Black Lotus", "Ancestral Recall", "Time Walk", "Timetwister", "Mox Pearl", "Mox Sapphire", "Mox Jet", "Mox Ruby", "Mox Emerald"}
+GANZ = {"Themen", "Block", "Chain Reaction"}      # diese Packs haben einen inneren Zusammenhang und bleiben, wie sie sind
+
+def _alter(p, zuletzt):
+    """Wie abgenutzt ist eine Karte? Letzter Draft 2, der davor 1; im Zweierspiel schwache Karten 3."""
+    alter = {k["id"]: 3 for k in p["karten"] if k.get("schwach")}
+    for i, ids in enumerate(zuletzt[:2]):
+        for k in ids:
+            alter[k] = max(alter.get(k, 0), 2 - i)
+    return alter
+
+def _packs_mischen(p, alter, rnd):
+    """Übungsmodus: Je Sorte werden die Karten aller vier Packs neu verteilt, Farbe für Farbe und Land für Land, damit
+    jedes Pack so ausgewogen bleibt wie vorher. Lange nicht gesehene Karten kommen zusammen in die vorderen Packs.
+    An ihrem Platz bleiben die Gegenstücke der Combos und die Power 9."""
+    k_ = {k["id"]: k for k in p["karten"]}
+    fest = {(g["t"], g["n"], g["name"]) for x in p["packs"] for g in x.get("g") or []}
+    aus = []
+    for t in dict.fromkeys(x["t"] for x in p["packs"]):
+        packs = [{**x, "k": list(x["k"])} for x in p["packs"] if x["t"] == t]
+        aus += packs
+        if t in GANZ:
+            continue
+        folge = packs[:]
+        rnd.shuffle(folge)
+        plaetze = {}
+        for x in folge:
+            for j, i in enumerate(x["k"]):
+                k = k_[i]
+                if (t, x["n"], k["name"].split(" // ")[0]) in fest or k["name"] in P9:
+                    continue
+                plaetze.setdefault("L" if k["land"] else k["fach"], []).append((x, j))
+        for liste in plaetze.values():
+            ids = [x["k"][j] for x, j in liste]
+            rnd.shuffle(ids)
+            ids.sort(key=lambda i: alter.get(i, 0))
+            for (x, j), i in zip(liste, ids):
+                x["k"][j] = i
+    return {**p, "packs": aus, "auswahl": {x["t"]: [1, 2, 3, 4] for x in aus}}
+
+def _packs_ziehen(p, spieler, runden, rnd, alter=None):
     """Chaos Draft: feste Packs, nur die ausgewählten (je Sorte zwei). Zieht so viele wie nötig. Ist ein Chain-Reaction-Pack
     dabei, kommt auch ein Pack mit dem Gegenstück der Combo mit. Jeder Spieler bekommt möglichst verschiedene Sorten."""
     alle, n = _gewaehlt(p), spieler * runden
     if n > len(alle):
         raise ValueError(f"Es sind {len(alle)} Packs ausgewählt, für {spieler} Spieler mit je {runden} Packs braucht es {n}.")
-    wahl = rnd.sample(range(len(alle)), n)
+    # Packs mit lange nicht gesehenen Karten zuerst, jede Sorte höchstens zweimal
+    alter = alter or {}
+    reihe = sorted(range(len(alle)), key=lambda i: (round(sum(alter.get(k, 0) for k in alle[i]["k"]) / 10), rnd.random()))
+    wahl, je = [], {}
+    for i in reihe:
+        if len(wahl) < n and je.get(alle[i]["t"], 0) < 2:
+            wahl.append(i); je[alle[i]["t"]] = je.get(alle[i]["t"], 0) + 1
+    wahl += [i for i in reihe if i not in wahl][:n - len(wahl)]
     art = lambda i: (alle[i]["t"], alle[i]["n"])
     da_sind = {art(i) for i in range(len(alle))}
     gegen = {art(i): [(g["t"], g["n"]) for g in x.get("g") or [] if (g["t"], g["n"]) in da_sind] for i, x in enumerate(alle)}
@@ -42,6 +89,9 @@ def _packs_ziehen(p, spieler, runden, rnd):
             fest.add(da[0]); continue
         neu = next(j for j in range(len(alle)) if art(j) in moeglich)
         raus = [j for j in wahl if j not in fest and art(j) not in gegen]
+        gleich = [j for j in raus if alle[j]["t"] == alle[neu]["t"]]
+        if sum(alle[j]["t"] == alle[neu]["t"] for j in wahl) >= 2 and gleich:
+            raus = gleich
         if raus:
             wahl[wahl.index(rnd.choice(raus))] = neu; fest.add(neu)
     for _ in range(300):
@@ -115,7 +165,11 @@ def aufruf(op, roh):
         groesse = max(5, min(30, int(t.get("groesse") or p.get("groesse") or 15)))
         if p.get("packs"):
             seed = int(t.get("seed") or random.randrange(1, 10 ** 9))
-            gezogen = _packs_ziehen(p, spieler, runden, random.Random(seed))
+            zufall = random.Random(seed)
+            alter = _alter(p, t.get("zuletzt") or [])
+            if t.get("packs") == "bunt":
+                p = _packs_mischen(p, alter, zufall)
+            gezogen = _packs_ziehen(p, spieler, runden, zufall, alter)
             groesse = min(len(x["k"]) for r in gezogen for x in r)
             drin = {i for x in _gewaehlt(p) for i in x["k"]}
             karten = [k for k in karten if k["id"] in drin]
@@ -128,7 +182,8 @@ def aufruf(op, roh):
                 draft._pakete = normal
             z["chaos"] = [[{f: x[f] for f in ("t", "n", "u", "b", "c", "i")} for x in r] for r in gezogen]
             z["handy"] = True
-            return _aus(z)
+            z["bunt"] = t.get("packs") == "bunt"
+            return _aus(z, gezogen=[i for r in gezogen for x in r for i in x["k"]])
         while spieler * runden * groesse > len(karten) and groesse > 8:
             groesse -= 1
         picks = max(1, min(3, int(t.get("picks") or draft.standard_picks(p["format"], groesse))))
