@@ -1,5 +1,5 @@
 // Offline: App, Draft-Motor und Kartenbilder kommen aus dem Speicher des iPhones.
-const VERSION = "20261225-161553";            // bauen.py setzt die Version ein
+const VERSION = "20261225-195745";            // bauen.py setzt die Version ein
 const APP = "app-" + VERSION;
 const BILDER = "karten-bilder-v1";        // gleicher Name wie in app.js – Bilder überleben Updates
 const AUFTRITT = "auftritt-bilder-v1";

@@ -8,7 +8,8 @@ import {bandFahren, bandRuhe, bandAblegen} from "./chaos/band.js";
 import {HIGHLIGHTS} from "./chaos/highlights.js";
 import {packBauen} from "./chaos/aufreissen.js";
 import {logoZeigen} from "./chaos/logo.js";
-import {klang, STILE, stilArt, stilSetzen, trefferLaden, wecken, schlafen, stille, tonAn, tonSetzen, tonLaeuft} from "./chaos/klang.js";
+import {klang, STILE, stilArt, stilSetzen, laden, trefferLaden, wecken, schlafen, stille, tonAn, tonSetzen, tonLaeuft} from "./chaos/klang.js";
+import {auftrittLaden, auftrittVorbereiten, auftrittZeigen, auftrittAn, auftrittSetzen} from "./chaos/auftritt.js";
 import {TREFFER, SCHLAG, trefferArt, trefferSetzen, trefferLos, trefferZeigen} from "./chaos/treffer.js";
 const SCRYFALL = "https://api.scryfall.com";
 const BILDER = "karten-bilder-v1";
@@ -1239,6 +1240,7 @@ function zeichneTisch(c) {
     ${benoetigt > c.karten.length ? `<p class="klein-text">Der Cube hat ${c.karten.length} Karten – die Booster werden etwas kleiner.</p>` : ""}
     ${c.packs ? `<div class="feld"><label>Packs</label><div class="segmente">${[["bunt", "Bunt gemischt"], ["event", "Wie am Event"]].map(([v, t]) => `<button type="button" data-packs="${v}" aria-pressed="${T.packs === v}">${t}</button>`).join("")}</div></div>
     <p class="klein-text">${T.packs === "bunt" ? `Zum Üben: Jeder Draft bekommt ganz neue Packs aus einem Topf mit ${(c.karten.length + (c.extra || []).length).toLocaleString("de-DE")} Karten. Was zuletzt dran war, kommt erst später wieder. Neue Bilder lädt die App dabei nach, am besten im WLAN.` : `Genau deine ${chaosPacks(c).length} gewählten Packs, so wie du sie druckst. ${T.spieler * T.runden} davon werden gelost, darum siehst du vieles wieder.`}</p>
+    <button type="button" class="quelle" id="t_auftritt">${ICON.karten || ICON.liste}<span><b>Auftritt der Sorten</b><small>Beim Buzzern füllt das Gemälde kurz den Bildschirm. Hier kannst du alle ansehen</small></span></button>
     <button type="button" class="quelle" id="t_treffer">${ICON.karten || ICON.liste}<span><b>Episches Pack</b><small>Animation und Sound für die seltenen starken Packs aussuchen</small></span></button>` : ""}
     <button type="button" class="gross" id="t_los">${motorBereit ? "Los" : "Los (Motor startet …)"}</button>`);
   const grenzen = {spieler: [2, 12], runden: [1, 5], groesse: [8, 20]};
@@ -1254,7 +1256,7 @@ function zeichneTisch(c) {
   });
   box.querySelectorAll("[data-bots]").forEach(b => b.onclick = () => { T.bots = b.dataset.bots; zeichneTisch(c); });
   box.querySelectorAll("[data-packs]").forEach(b => b.onclick = () => { T.packs = b.dataset.packs; try { localStorage.setItem("chaos-packs", T.packs); } catch (e) {} zeichneTisch(c); });
-  if (c.packs) box.querySelector("#t_treffer").onclick = () => trefferBlatt(c);
+  if (c.packs) { box.querySelector("#t_treffer").onclick = () => trefferBlatt(c); box.querySelector("#t_auftritt").onclick = () => auftrittBlatt(c); }
   box.querySelector("#t_los").onclick = async ev => {
     if (c.packs) wecken();
     const b = ev.currentTarget; b.disabled = true; b.textContent = "Booster werden gepackt …";
@@ -1350,7 +1352,7 @@ function bandKopf(box) {
   t.onclick = ev => { ev.stopPropagation(); tonSetzen(!tonAn()); male(); if (tonAn()) { wecken(); klang.karte(2); } };
   male();
 }
-function chaosZu() { stille(); schlafen(); const box = $("#band"); box.hidden = true; box.className = "band"; box.onclick = null; box.innerHTML = ""; }
+function chaosZu() { stille(); schlafen(); $("#auftritt")?.remove(); const box = $("#band"); box.hidden = true; box.className = "band"; box.onclick = null; box.innerHTML = ""; }
 // Beispielkarten der Sorte aus allen gewählten Packs – welches davon du hast, bleibt bis zum Öffnen offen.
 // Jedes Mal andere: aus den coolsten Karten der Sorte gelost, was zuletzt zu sehen war, kommt erst wieder, wenn alle dran waren.
 function chaosBeispiele(t, n = 4) {
@@ -1381,31 +1383,43 @@ function chaosBuzzern(nr) {
   const fenster = box.querySelector(".band-fenster"), breite = Math.round(Math.min(170, innerWidth * .42, innerHeight * .19));
   box.style.setProperty("--pack", breite + "px");
   bandRuhe(fenster, alle, {breite});
+  const zeigen = auftrittAn() && !p.stark; if (zeigen) auftrittVorbereiten([p.b]);
   box.querySelector("#band_los").onclick = ev => {
     ev.stopPropagation(); ev.currentTarget.removeAttribute("id"); ev.currentTarget.disabled = true;      // bleibt als Platzhalter, sonst springt alles
     const dauer = 6600 + Math.random() * 700;
     wecken(); klang.buzzer(dauer / 1000);
+    if (zeigen) { laden("auftritt-" + p.b); setTimeout(() => auftrittLaden(p.b), 350); }
     setTimeout(() => { if (!tonLaeuft() && !box.hidden) hinweis("Der Ton ist noch gesperrt. Tipp zweimal auf das Lautsprecher-Symbol.", 4000); }, 1500);
     box.classList.add("faehrt"); box.querySelector(".band-text").style.visibility = "hidden";
     // Überspringen erst nach ein paar Sekunden, sonst beendet ein doppeltes Tippen auf den Buzzer das Band sofort
     const start = Date.now();
     box.onclick = () => Date.now() - start > 2500 && fenster.bandSchluss && fenster.bandSchluss();
     bandFahren(fenster, alle, p.b, {breite, dauer, tick: klang.tick}).then(async () => {
-      klang.halt(!!p.stark);
       box.onclick = null; box.classList.remove("faehrt"); box.classList.add("steht");
       const karten = chaosBeispiele(p.t), letzte = nr + 1 >= packs.length;
       sichern(undefined, nr + 1);
-      if (p.stark) { await pause(650); if (box.hidden) return; await trefferSpielen(trefferLos(), p.b, box.querySelector(".treffer")); }
-      else await pause(1100);                              // kurz stehen lassen, dann fährt der Booster nach unten
-      if (box.hidden) return;
-      klang.runter(.78);
-      await bandAblegen(box.querySelector(".band-bahn"), () => {
+      const aufbauen = () => {
         box.classList.add("abgelegt"); box.querySelector(".band-text").remove(); box.querySelector(".buzzer").remove();
         box.insertAdjacentHTML("beforeend", `<div class="band-ergebnis"><img src="chaos/${esc(p.b)}.jpg" alt=""><div class="band-text"><b style="color:${esc(p.c)}">${esc(p.t)}</b><p>${esc(p.i)}</p></div></div>
           ${karten.length ? `<div class="band-karten"><p>Das könnte drin sein</p><div>${karten.map(k => karteHtml(k)).join("")}</div></div>` : ""}
           <button type="button" class="gross" id="band_weiter">${letzte ? "Alle deine Packs" : `Weiter zu Pack ${nr + 2}`}</button>`);
         return box.querySelector(".band-ergebnis img");
-      });
+      };
+      // Normales Pack: Das Gemälde füllt den Bildschirm, darunter wird schon umgebaut. Klappt das nicht, fährt der Booster wie früher nach unten
+      let liegt = false;
+      if (zeigen) {
+        await pause(170); if (box.hidden) return; const bild = box.querySelector(".treffer");
+        liegt = await auftrittSpielen(p, bild, () => { if (box.hidden) return null; const z = aufbauen(); bild.style.visibility = "hidden"; return z.getBoundingClientRect(); });
+        if (box.hidden) return;
+      }
+      if (!liegt) {
+        klang.halt(!!p.stark);
+        if (p.stark) { await pause(650); if (box.hidden) return; await trefferSpielen(trefferLos(), p.b, box.querySelector(".treffer")); }
+        else await pause(1100);                              // kurz stehen lassen, dann fährt der Booster nach unten
+        if (box.hidden) return;
+        klang.runter(.78);
+        await bandAblegen(box.querySelector(".band-bahn"), aufbauen);
+      }
       if (box.hidden) return;
       box.classList.add("gelandet");
       karten.forEach((_, i) => setTimeout(() => !box.hidden && box.classList.contains("gelandet") && klang.karte(i), 450 + i * 150));
@@ -1414,6 +1428,26 @@ function chaosBuzzern(nr) {
       box.querySelector("#band_weiter").onclick = () => { wecken(); chaosBuzzern(nr + 1); };
     });
   };
+}
+const auftrittSpielen = (p, bild, voll) => auftrittZeigen({b: p.b, name: p.t, farbe: p.c, rect: bild && bild.getBoundingClientRect(), voll, klang: klang.auftritt});
+// Alle Auftritte ansehen, einzeln oder nacheinander, und an- oder ausschalten
+function auftrittBlatt(c) {
+  const arten = [...new Map(c.packs.map(p => [p.b, p])).values()];
+  const box = blatt(`<h2>Auftritt der Sorten</h2><p class="klein-text">Bleibt das Band auf einem normalen Pack stehen, füllt sein Gemälde kurz den ganzen Bildschirm. Tipp eine Sorte an, um sie anzusehen. Epische Packs behalten ihre eigene Animation.</p>
+    <div class="wahl-reihe"><button type="button" class="wahl-knopf" id="au_an"></button><button type="button" class="wahl-knopf" id="au_alle">Alle nacheinander</button></div>
+    <div class="auftritt-liste">${arten.map((p, i) => `<button type="button" data-i="${i}"><img src="chaos/${esc(p.b)}.jpg" alt="">${esc(p.t)}</button>`).join("")}</div><button type="button" class="gross" id="au_zu">Zurück zum Draft</button>`);
+  box.scrollTop = $("#blatt").scrollTop = 0;
+  const an = box.querySelector("#au_an"), male = () => { an.textContent = auftrittAn() ? "Auftritte: an" : "Auftritte: aus"; an.setAttribute("aria-pressed", auftrittAn()); };
+  an.onclick = () => { auftrittSetzen(!auftrittAn()); male(); }; male();
+  let laeuft = false;
+  const zeig = async l => {
+    if (laeuft) return; laeuft = true; wecken();
+    for (const p of l) { const bild = box.querySelector(`.auftritt-liste [data-i="${arten.indexOf(p)}"] img`); if (!bild) break; bild.scrollIntoView({block: "nearest"}); await Promise.all([auftrittLaden(p.b), laden("auftritt-" + p.b)]);
+      if (!await auftrittSpielen(p, bild)) { hinweis(matchMedia("(prefers-reduced-motion: reduce)").matches ? "Auf deinem Gerät ist „Bewegung reduzieren“ an, deshalb läuft keine Animation." : "Der Auftritt konnte nicht geladen werden. Bist du online?", 4500); break; } if (l.length > 1) await pause(300); }
+    laeuft = false; schlafen();
+  };
+  box.querySelector(".auftritt-liste").onclick = ev => { const k = ev.target.closest("[data-i]"); if (k) zeig([arten[+k.dataset.i]]); };
+  box.querySelector("#au_alle").onclick = () => zeig(arten); box.querySelector("#au_zu").onclick = () => zeichneTisch(c);
 }
 // Starkes Pack gezogen: Animation über den ganzen Bildschirm
 const trefferSpielen = (art, b, bild) => trefferZeigen({bild: `chaos/${b}.jpg`, rect: bild && bild.getBoundingClientRect(), art, bereit: trefferLaden, still: stille, klang: a => klang.treffer(a, SCHLAG[a])});
