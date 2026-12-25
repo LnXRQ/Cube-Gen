@@ -1005,8 +1005,6 @@ function standardProBooster(hat, booster, groesse, format) {
 const chaosStandard = (c, t) => { const l = c.packs.filter(p => p.t === t && p.std).map(p => p.n); return l.length ? l : [1, 2]; };
 const chaosWahl = (c, t) => (c.auswahl || {})[t] || chaosStandard(c, t);
 const chaosPacks = c => c.packs.filter(p => chaosWahl(c, p.t).includes(p.n));
-// Combos eines Chain-Reaction-Packs: aus jeder Gruppe eine Karte, dann passiert w
-const comboListe = co => `<ul class="ch-combos">${co.map(x => `<li><b>${x.g.map(g => g.map(n => esc(n.split(",")[0])).join(" oder ")).join(" + ")}</b><span>${esc(x.w)}</span></li>`).join("")}</ul>`;
 const packName = p => `Pack ${p.n}${p.u ? " · " + p.u : ""}`;
 function chaosBlatt(c) {
   const byId = Object.fromEntries(c.karten.map(k => [k.id, k])), sorten = [...new Set(c.packs.map(p => p.t))];
@@ -1023,10 +1021,9 @@ function chaosBlatt(c) {
       b.setAttribute("aria-pressed", i === akt); b.querySelector("i").textContent = n === 2 ? "" : `${n}/2`;
     });
     const t = sorten[akt], alle4 = c.packs.filter(x => x.t === t), w = chaosWahl(c, t), p = alle4.find(x => x.n === nr) || alle4[0], drin = w.includes(p.n);
-    const combo = p.co ? comboListe(p.co) : "";
     box.querySelector("#ch_inhalt").innerHTML = `<h3 style="color:${esc(p.c)}">${esc(t)}</h3><p class="klein-text">${esc(p.i)}</p>
       <div class="segmente ch-wahl">${alle4.map(x => `<button type="button" data-p="${x.n}" aria-pressed="${x === p}">Pack ${x.n}${w.includes(x.n) ? `<b aria-label="gewählt">✓</b>` : ""}</button>`).join("")}</div>
-      ${p.u ? `<p class="abschnitt">${esc(p.u)}</p>` : ""}${combo}
+      ${p.u ? `<p class="abschnitt">${esc(p.u)}</p>` : ""}
       <button type="button" class="gross${drin ? " ch-drin" : ""}" id="ch_nimm">${drin ? "✓ Ist dabei – rausnehmen" : "Dieses Pack nehmen"}</button>
       <div class="raster">${p.k.map(i => byId[i]).filter(Boolean).sort((a, b) => reihe.indexOf(fach(a)) - reihe.indexOf(fach(b))).map(k => karteHtml(k)).join("")}</div>`;
   };
@@ -1236,7 +1233,7 @@ function zeichneTisch(c) {
     ${[["spieler", "Spieler", v => `${v} (du + ${v - 1})`], ["runden", "Booster", v => `${v} je Spieler`], ["groesse", "Karten", v => `${v} je Booster`]].filter(([f]) => !(c.packs && f === "groesse")).map(([f, l, t]) =>
       `<div class="zeile"><span>${l}</span><span class="stepper"><button type="button" data-f="${f}" data-r="-1" aria-label="weniger">−</button><output>${t(T[f])}</output><button type="button" data-f="${f}" data-r="1" aria-label="mehr">+</button></span></div>`).join("")}
     <div class="feld"><label>Karten pro Pick</label><div class="segmente">${[[1, "Pick 1"], [2, "Pick 2"]].map(([v, t]) => `<button type="button" data-picks="${v}" aria-pressed="${T.picks === v}">${t}</button>`).join("")}</div></div>
-    ${T.picks === 2 ? `<p class="klein-text">Du nimmst jedes Mal zwei Karten und gibst dann weiter. Der Draft ist etwa doppelt so schnell.${c.packs ? " Beide Teile einer Combo auf einmal sind nicht erlaubt." : ""}</p>` : ""}
+    ${T.picks === 2 ? `<p class="klein-text">Du nimmst jedes Mal zwei Karten und gibst dann weiter. Der Draft ist etwa doppelt so schnell.</p>` : ""}
     <div class="feld"><label>Bots</label><div class="segmente">${BOTS.map(([v, t]) => `<button type="button" data-bots="${v}" aria-pressed="${T.bots === v}">${t}</button>`).join("")}</div></div>
     ${benoetigt > c.karten.length ? `<p class="klein-text">Der Cube hat ${c.karten.length} Karten – die Booster werden etwas kleiner.</p>` : ""}
     ${c.packs ? `<div class="feld"><label>Packs</label><div class="segmente">${[["bunt", "Bunt gemischt"], ["event", "Wie am Event"]].map(([v, t]) => `<button type="button" data-packs="${v}" aria-pressed="${T.packs === v}">${t}</button>`).join("")}</div></div>
@@ -1299,16 +1296,11 @@ function zeichneDraft(neu) {
   $("#d_richtung").textContent = a.richtung === "links" ? "→" : "←";
   $("#d_richtung").title = "Weitergabe nach " + a.richtung;
   $("#d_pool_zahl").textContent = a.pool.length;
-  const pool = new Set(a.pool.map(k => k.id)), passt = k => (k.combo || []).some(i => pool.has(i));      // passt zu einer Combo-Karte, die du schon hast
-  $("#d_paket").innerHTML = a.paket.map(k => karteHtml(k, (S.auswahl.includes(k.id) ? "an" : "") + (passt(k) ? " combo" : ""))).join("");
+  $("#d_paket").innerHTML = a.paket.map(k => karteHtml(k, S.auswahl.includes(k.id) ? "an" : "")).join("");
   if (neu) $("#d_paket").scrollTop = 0;
   const b = a.booster, zeile = $("#d_booster");
   zeile.hidden = !b;
-  if (b) {
-    zeile.style.color = b.c; zeile.textContent = b.t + (b.u ? " · " + b.u : "") + (b.co ? " · Combos ansehen" : "");
-    zeile.classList.toggle("tippbar", !!b.co);
-    zeile.onclick = b.co ? () => blatt(`<h2>Combos in diesem Pack</h2><p class="klein-text">Du brauchst aus jedem Teil eine Karte.</p>${comboListe(b.co)}`) : null;
-  }
+  if (b) { zeile.style.color = b.c; zeile.textContent = b.t + (b.u ? " · " + b.u : ""); }
   zeichneWahl();
   if (b && b.eigen && neu) chaosAuf(b);
 }
@@ -1336,9 +1328,6 @@ $("#d_paket").addEventListener("click", ev => {
     S.auswahl = [id];
   } else {
     const i = S.auswahl.indexOf(id);
-    const k = a.paket.find(x => x.id === id);
-    if (i < 0 && a.booster && a.paket.length > a.picks && S.auswahl.some(x => ((k || {}).combo || []).includes(x)))
-      return hinweis("Beide Teile einer Combo auf einmal geht bei Pick 2 nicht. Nimm eins davon und dazu eine andere Karte.", 5000);
     if (i >= 0) S.auswahl.splice(i, 1); else { S.auswahl.push(id); while (S.auswahl.length > a.picks) S.auswahl.shift(); }
   }
   zeichneWahl();

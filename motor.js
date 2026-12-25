@@ -35,29 +35,26 @@ def _klasse(k):
 
 def _packs_bunt(p, alter, rnd, je=2):
     """Übungsmodus: Für jede Sorte werden aus dem großen Topf neue Packs gebaut. Jedes Pack hat dieselbe Aufteilung nach Farben,
-    Artefakten und Ländern wie die festen, ist ähnlich stark, und Karten, die lange nicht dran waren, kommen zuerst."""
+    Artefakten und Ländern wie die festen, ist ähnlich stark, und Karten, die lange nicht dran waren, kommen zuerst.
+    Zwei Karten, die zusammen eine Combo sind (feind), kommen nie in denselben Draft."""
     k_ = {k["id"]: k for k in p["karten"] + (p.get("extra") or [])}
-    weg, aus = set(), []
+    weg, sperre, aus = set(), set(), []
     muster = {x["t"]: x for x in reversed(p["packs"])}
 
     def bauen(topf):
         vorrat = {}
         for i in topf["k"]:
-            if i not in weg:
+            if i not in weg and i not in sperre:
                 vorrat.setdefault(_klasse(k_[i]), []).append(i)
         bestes = None
         for versuch in range(10):
-            soll, k, co = dict(rnd.choice(topf["sig"])), [], []
-            if topf.get("combos"):          # Chain Reaction: drei ganze Combos, die sich nicht überschneiden
-                frei = [c for c in topf["combos"] if not weg & set(c["k"])]
-                frei.sort(key=lambda c: (max(alter.get(i, 0) for i in c["k"]), rnd.random()))
-                for c in frei:
-                    partner = {i for x in k for i in k_[x].get("combo") or []}
-                    if len(co) < 3 and not partner & set(c["k"]) and not set(k) & set(c["k"]):
-                        co.append(c); k += c["k"]
+            soll, k = dict(rnd.choice(topf["sig"])), []
+            tabu = set()
             if topf["t"] == "Power":        # immer zwei der Power 9
                 neun = sorted((i for l in vorrat.values() for i in l if k_[i]["name"] in P9), key=lambda i: (alter.get(i, 0), rnd.random()))
                 k += neun[:2]
+                for i in k:
+                    tabu.update(k_[i].get("feind") or [])
             fehlt = []
             for i in k:
                 f = _klasse(k_[i])
@@ -69,17 +66,27 @@ def _packs_bunt(p, alter, rnd, je=2):
                 f = max(soll, key=lambda f: (soll[f], rnd.random())); soll[f] -= 1
             for f, n in list(soll.items()):
                 da = sorted((i for i in vorrat.get(f, []) if i not in k and k_[i]["name"] not in P9), key=lambda i: (alter.get(i, 0), rnd.random()))
-                k += da[:n]
+                for i in da:
+                    if n <= 0:
+                        break
+                    if i not in tabu:
+                        k.append(i); n -= 1; tabu.update(k_[i].get("feind") or [])
             if len(k) < 15:                 # eine Klasse ist leer (z. B. Mirrodin ohne Mehrfarbige)
                 rest = sorted((i for f, l in vorrat.items() if f != "L" for i in l if i not in k and k_[i]["name"] not in P9), key=lambda i: (alter.get(i, 0), rnd.random()))
-                k += rest[:15 - len(k)]
+                for i in rest:
+                    if len(k) >= 15:
+                        break
+                    if i not in tabu:
+                        k.append(i); tabu.update(k_[i].get("feind") or [])
             wert = sum(k_[i]["wert"] for i in k) / max(1, len(k))
             kreaturen = sum(bool(k_[i].get("kreatur")) for i in k)
             strafe = abs(wert - topf["ziel"]) * 10 + max(0, 5 - kreaturen) + max(0, kreaturen - 10) * .5 + sum(alter.get(i, 0) for i in k) * .1 + (15 - len(k)) * 100
             if bestes is None or strafe < bestes[0]:
-                bestes = (strafe, k, co)
+                bestes = (strafe, k)
         weg.update(bestes[1])
-        return bestes[1], bestes[2]
+        for i in bestes[1]:
+            sperre.update(k_[i].get("feind") or [])
+        return bestes[1]
 
     for t in dict.fromkeys(x["t"] for x in p["toepfe"]):
         toepfe = [x for x in p["toepfe"] if x["t"] == t]
@@ -87,9 +94,9 @@ def _packs_bunt(p, alter, rnd, je=2):
             toepfe.sort(key=lambda x: (round(sum(alter.get(i, 0) for i in x["k"]) / len(x["k"])), rnd.random()))
         for n in range(je):
             topf = toepfe[n % len(toepfe)]
-            k, co = bauen(topf)
+            k = bauen(topf)
             m = muster[t]
-            aus.append({**{f: m[f] for f in ("t", "b", "c", "i")}, "n": n + 1, "u": topf["u"], "k": k, **({"co": [{"g": c["g"], "w": c["w"]} for c in co]} if co else {})})
+            aus.append({**{f: m[f] for f in ("t", "b", "c", "i")}, "n": n + 1, "u": topf["u"], "k": k})
     return {**p, "packs": aus, "auswahl": {x["t"]: list(range(1, je + 1)) for x in aus}}
 
 def _packs_ziehen(p, spieler, runden, rnd, alter=None):
@@ -193,10 +200,9 @@ def aufruf(op, roh):
                                        seed, picks=max(1, min(3, int(t.get("picks") or 1))), bot_stufe=t.get("bots") or "normal")
             finally:
                 draft._pakete = normal
-            z["chaos"] = [[{f: x[f] for f in ("t", "n", "u", "b", "c", "i", "co") if f in x} for x in r] for r in gezogen]
+            z["chaos"] = [[{f: x[f] for f in ("t", "n", "u", "b", "c", "i") if f in x} for x in r] for r in gezogen]
             z["handy"] = True
             z["bunt"] = bunt
-            z["combo_sperre"] = True
             return _aus(z, gezogen=[i for r in gezogen for x in r for i in x["k"]])
         while spieler * runden * groesse > len(karten) and groesse > 8:
             groesse -= 1

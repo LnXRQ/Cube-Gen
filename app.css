@@ -375,9 +375,6 @@ svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-l
 .ch-sorten button{position:relative}
 .ch-sorten button i:not(:empty){position:absolute;right:4px;top:4px;padding:2px 6px;border-radius:6px;background:var(--glut);color:#1a0d02;font:800 13px/1.3 inherit;font-style:normal}
 .ch-wahl{margin:10px 0}.ch-wahl button{white-space:nowrap;padding-inline:2px;font-size:15px}.ch-wahl button b{margin-left:3px;color:var(--glut)}
-.ch-combos{list-style:none;margin:10px 0 14px;padding:0;display:grid;gap:10px;font-size:15px;line-height:1.4}.ch-combos b,.ch-combos span{display:block}.ch-combos span{color:var(--asche)}
-#d_booster.tippbar{text-decoration:underline;text-underline-offset:3px;cursor:pointer}
-.karte.combo::after{content:"Combo!";position:absolute;left:50%;bottom:6px;transform:translateX(-50%);padding:2px 9px;border-radius:10px;background:#FF9A3D;color:#2a1700;font-size:12px;font-weight:800;pointer-events:none}
 #ch_nimm{width:100%;margin:4px 0 14px}.gross.ch-drin{background:none;border:2px solid currentColor;color:inherit;box-shadow:none}
 .zoom-ausgabe{position:absolute;left:0;right:0;bottom:calc(14px + env(safe-area-inset-bottom));margin:0;text-align:center;font-size:15px;color:#fff;text-shadow:0 1px 4px #000;pointer-events:none}
 #ch_inhalt h3{margin:0;font:var(--zier-w) 24px/1.1 var(--zier)}
