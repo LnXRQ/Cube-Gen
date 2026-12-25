@@ -43,65 +43,106 @@ h2{font-weight:800;font-size:26px;margin:0 0 10px}h3{font-weight:800;font-size:1
 #oben{display:grid;grid-template-columns:1fr auto 1fr;padding:1.6vh 3vw 0}#oben .logo{grid-column:2;width:min(46vw,56vh)}#dran{grid-column:3}
 #spiel.klein #oben .logo{width:min(26vw,30vh)}
 @media(max-width:800px){#oben{grid-template-columns:1fr auto}#oben .logo{grid-column:1;width:56vw}#dran{grid-column:2}}
+/* Namensauslosung: Walze mit goldenem Rahmen */
+#walze{position:relative;width:min(1100px,84vw);margin:0 auto;height:calc(var(--z) * 3);overflow:hidden;--z:min(19vh,14vw);-webkit-mask:linear-gradient(transparent,#000 26%,#000 74%,transparent);mask:linear-gradient(transparent,#000 26%,#000 74%,transparent)}
+#walze ol{list-style:none;margin:0;padding:0;will-change:transform}#walze li{height:var(--z);display:grid;place-items:center;font-weight:800;font-size:calc(var(--z) * var(--g,.6));line-height:1;white-space:nowrap}
+#walzenrahmen{position:absolute;left:50%;top:50%;width:min(1160px,90vw);height:min(20vh,15vw);transform:translate(-50%,-50%);border:6px solid var(--gold);border-radius:24px;box-shadow:0 0 34px rgba(255,213,74,.55);pointer-events:none}
+#auslosung{position:relative;display:grid;align-content:center;gap:4vh}#auslosung>p{margin:0;text-align:center;font-weight:800;font-size:min(3.4vw,5.4vh)}
+#auslosung.da li:not(.sie){opacity:.15;transition:opacity .4s}#auslosung.da .sie{color:var(--gold);animation:puls .55s ease-out}
+#schon{display:flex;flex-wrap:wrap;justify-content:center;gap:10px 26px;min-height:4vh;color:var(--leise);font-size:min(1.8vw,3vh)}#schon b{color:var(--ink)}
+#meine{display:flex;gap:10px;align-items:end}#meine img{height:10vh;border-radius:6px}
+/* Turnier */
+#turnier{max-width:1500px;margin:auto;padding:28px 24px 60px;display:grid;gap:26px}#turnier h1{font-size:clamp(34px,4.4vw,64px)}
+#turnier .spalten{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:34px;align-items:start}@media(max-width:1000px){#turnier .spalten{grid-template-columns:minmax(0,1fr)}}
+.partie{display:grid;grid-template-columns:auto minmax(0,1fr) auto minmax(0,1fr);gap:8px 18px;align-items:center;background:var(--feld);border-radius:12px;padding:14px 18px;margin-bottom:12px}
+.partie>small{color:var(--leise);font-size:17px;white-space:nowrap}.partie .wer{font-weight:800;font-size:clamp(20px,2vw,30px);overflow-wrap:anywhere;line-height:1.1;margin-bottom:8px}.partie .sieg{color:var(--gold)}.partie i{font-style:normal;color:var(--leise)}
+.siege{display:flex;gap:6px}.siege button{min-width:46px;padding:6px 0;background:#232e72}.siege button[aria-pressed=true]{background:var(--gold)}
+#tabelle{width:100%;border-collapse:collapse;font-size:clamp(17px,1.35vw,22px)}#tabelle th{text-align:left;color:var(--leise);font-weight:500;font-size:.82em;padding:6px 8px}#tabelle td{padding:9px 8px;border-top:1px solid #27317a}#tabelle td:nth-child(2){font-weight:800;overflow-wrap:anywhere}#tabelle .z,#tabelle th.z{text-align:right;font-variant-numeric:tabular-nums}#tabelle tr.raus td{opacity:.45}
+#tabelle button{min-height:34px;padding:2px 10px;font-weight:500;font-size:15px}
+#sieger{background:linear-gradient(100deg,#ffd54a,#ff9a1f);color:#241a00;border-radius:16px;padding:20px 26px;font-weight:800;font-size:clamp(28px,4vw,60px);line-height:1.05}#sieger small{display:block;font-size:.42em;font-weight:500;margin-top:8px}
+#turnier p{margin:0;color:var(--leise);max-width:70ch}
 </style><link rel="stylesheet" href="../chaos/logo.css"></head><body>
 <main id="vor">
   <div class="logo" role="img" aria-label="Chaos Draft"></div>
-  <section><h2>Wer spielt mit?</h2><div class="reihe" style="margin-bottom:14px"><button id="wen" aria-label="Ein Spieler weniger">−</button><b id="zahl"></b><button id="mehr" aria-label="Ein Spieler mehr">+</button></div><div class="namen" id="namen"></div></section>
+  <section><h2>Wer spielt mit?</h2><p>Trag die Namen ein, die Reihenfolge ist egal. Wer wann buzzert, lost das Programm am Event aus. Jeder drückt dann dreimal hintereinander.</p><div class="reihe" style="margin:14px 0"><button id="wen" aria-label="Ein Spieler weniger">−</button><b id="zahl"></b><button id="mehr" aria-label="Ein Spieler mehr">+</button></div><div class="namen" id="namen"></div></section>
   <section><h2>Packs auslosen</h2><p>Mach das ein paar Tage vor dem Event. Dann weißt du, welche Packs du packen musst. Jede Sorte kommt höchstens zweimal vor, starke Packs sind seltener dabei.</p>
     <div class="reihe" style="margin-top:14px"><button class="a" id="los">Packs auslosen</button><button id="kopie" hidden>Packliste kopieren</button></div><div class="liste" id="liste" style="margin-top:18px"></div></section>
-  <section><h2>Episches Pack</h2><p>Power, Old School und das Forbidden-Pack mit Time Walk sind seltener als die anderen. Bleibt das Band auf einem davon stehen, kommt diese Animation. Tipp etwas an, um es anzusehen und zu nehmen.</p><h3>Animation</h3>
+  <section><h2>Episches Pack</h2><p>Power, Collector, Old School und das Forbidden-Pack mit Time Walk sind seltener als die anderen. Bleibt das Band auf einem davon stehen, kommt diese Animation. Tipp etwas an, um es anzusehen und zu nehmen.</p><h3>Animation</h3>
     <div class="reihe" id="treffer"></div><h3>Sound</h3><div class="reihe" id="klangwahl"></div></section>
-  <section id="startbereich" hidden><h2>Los geht's</h2><p>Der Buzzer drückt Enter: einmal drücken startet das Band, es hält von selbst. Noch einmal drücken holt den Nächsten nach vorne. Rücktaste macht den letzten Zug rückgängig, F schaltet Vollbild ein, T schaltet den Ton um, Esc führt hierher zurück. Der Spielstand bleibt erhalten.</p>
+  <section id="startbereich" hidden><h2>Los geht's</h2><p>Der Buzzer drückt Enter. Der erste Druck lost einen Namen aus. Dieser Spieler drückt dreimal, jeder Druck zieht ein Pack. Der nächste Druck lost den nächsten Namen aus. Rücktaste nimmt den letzten Schritt zurück, F schaltet Vollbild ein, T schaltet den Ton um, Esc führt hierher zurück. Der Spielstand bleibt erhalten.</p>
     <div class="reihe" style="margin-top:14px"><button class="a" id="start">Event starten</button><button id="neu">Züge zurücksetzen</button></div></section>
+  <section><h2>Turnier nach dem Draft</h2><p>Schweizer System: In der ersten Runde wird gelost, danach spielen immer die gegeneinander, die etwa gleich viele Punkte haben. Niemand trifft zweimal auf denselben Gegner.</p><div class="reihe" style="margin-top:14px"><button class="a" id="zumturnier">Turnier öffnen</button></div></section>
 </main>
-<main id="spiel" hidden><div id="oben"><div class="logo" role="img" aria-label="Chaos Draft"></div><div id="dran" aria-live="polite"></div></div><div id="mitte"></div><div id="unten"><span id="tipp"></span><span>Packs an der Wand: <strong id="rest"></strong></span></div></main>
-<main id="ende" hidden><h1>Packs <span>verteilt</span></h1><div class="tisch" id="tisch"></div><button id="zurueck">Zur Übersicht</button></main>
+<main id="spiel" hidden><div id="oben"><div class="logo" role="img" aria-label="Chaos Draft"></div><div id="dran" aria-live="polite"></div></div><div id="mitte"></div><div id="unten"><span id="tipp"></span><span id="meine"></span><span>Packs an der Wand: <strong id="rest"></strong></span></div></main>
+<main id="ende" hidden><h1>Packs <span>verteilt</span></h1><div class="tisch" id="tisch"></div><div class="reihe"><button class="a" id="endeturnier">Weiter zum Turnier</button><button id="zurueck">Zur Übersicht</button></div></main>
+<main id="turnier" hidden></main>
 <script src="../chaos/sorten.js"></script>
 <script type="module">
 import {bandFahren,bandRuhe,bandAblegen} from "../chaos/band.js";
-import {logoZeigen} from "../chaos/logo.js";import {klang,STILE,stilArt,stilSetzen,trefferLaden,wecken,stille,tonAn,tonSetzen} from "../chaos/klang.js";import {TREFFER,SCHLAG,trefferArt,trefferSetzen,trefferLos,trefferZeigen} from "../chaos/treffer.js";
+import {logoZeigen} from "../chaos/logo.js";import {klang,STILE,stilArt,stilSetzen,trefferLaden,wecken,stille,tonAn,tonSetzen} from "../chaos/klang.js";import {TREFFER,SCHLAG,trefferArt,trefferSetzen,trefferLos,trefferZeigen} from "../chaos/treffer.js";import {paaren,tabelle,fertig,rundeFertig,rundenZahl} from "./turnier.js";
 const $=i=>document.getElementById(i),esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const A=Object.fromEntries(SORTEN.map(s=>[s.b,s])),RUNDEN=3;
-let Z={n:8,namen:[],packs:[],zuege:[],ton:true};try{Z={...Z,...JSON.parse(localStorage.getItem("chaos-buzzer")||"{}")}}catch(e){}
+let Z={n:8,namen:[],packs:[],zuege:[],folge:[],t:{runden:[],raus:[]},ton:true};try{Z={...Z,...JSON.parse(localStorage.getItem("chaos-buzzer")||"{}")}}catch(e){}
+if(Z.zuege.length>Z.folge.length*RUNDEN){Z.zuege=[];Z.folge=[]}   // alter Spielstand von vor der Namensauslosung
 const merk=()=>{try{localStorage.setItem("chaos-buzzer",JSON.stringify(Z))}catch(e){}};
 const name=i=>(Z.namen[i]||"").trim()||"Spieler "+(i+1);
 const misch=l=>{for(let i=l.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[l[i],l[j]]=[l[j],l[i]]}return l};
 let phase="vor",sicher=0;
 // Packs: "sorte|nummer", nur die ausgewählten (w in sorten.js). Dieselbe Regel wie in der App.
-const ALLE=SORTEN.flatMap(s=>s.w.map(n=>s.b+"|"+n));if(Z.packs.some(p=>!ALLE.includes(p))){Z.packs=[];Z.zuege=[]}
+const ALLE=SORTEN.flatMap(s=>s.w.map(n=>s.b+"|"+n));if(Z.packs.some(p=>!ALLE.includes(p))){Z.packs=[];Z.zuege=[];Z.folge=[]}
 // Starke Packs (m in sorten.js) kommen seltener dran: Faktor .5 = halb so oft wie ein normales Pack.
 const macht=p=>{const[b,n]=p.split("|");return(A[b].m||{})[n]||1},stark=p=>macht(p)<1;
 function auslosen(){const alle=ALLE,n=Z.n*RUNDEN,drin=misch(alle.filter(p=>stark(p)&&Math.random()<n/alle.length*macht(p))).slice(0,n),rest=misch(alle.filter(p=>!drin.includes(p)));
   const w=[...drin,...rest.filter(p=>!stark(p)),...rest.filter(stark)].slice(0,n);
-  Z.packs=w.sort((a,b)=>alle.indexOf(a)-alle.indexOf(b));Z.zuege=[];merk()}
+  Z.packs=w.sort((a,b)=>alle.indexOf(a)-alle.indexOf(b));Z.zuege=[];Z.folge=[];Z.plan=null;merk()}
 const uebrig=()=>{const r=[...Z.packs];for(const z of Z.zuege)r.splice(r.indexOf(z),1);return r};
-const nr=()=>Z.zuege.length,wer=k=>k%Z.n;
+// Z.folge: ausgeloste Reihenfolge der Spieler. Jeder zieht seine drei Packs am Stück.
+const nr=()=>Z.zuege.length,wer=k=>Z.folge[Math.floor(k/RUNDEN)],losen=()=>nr()<Z.packs.length&&Z.folge.length===nr()/RUNDEN;
 const packText=p=>{const[b,n]=p.split("|");return A[b].t+" · Pack "+n+(A[b].u?" ("+A[b].u[n-1]+")":"")};
-function vor(){phase="vor";stille();$("vor").hidden=false;$("spiel").hidden=$("ende").hidden=true;$("zahl").textContent=Z.n+" Spieler";
-  $("namen").innerHTML=Array.from({length:Z.n},(_,i)=>`<label><b>${i+1}</b><input id="s${i}" value="${esc(Z.namen[i]||"")}" placeholder="Spieler ${i+1}" autocomplete="off" maxlength="18"></label>`).join("");
+function vor(){phase="vor";stille();$("vor").hidden=false;$("spiel").hidden=$("ende").hidden=$("turnier").hidden=true;$("zumturnier").textContent=Z.t.runden.length?"Turnier fortsetzen":"Turnier öffnen";$("zahl").textContent=Z.n+" Spieler";
+  $("namen").innerHTML=Array.from({length:Z.n},(_,i)=>`<label><b>${i+1}</b><input id="s${i}" value="${esc(Z.namen[i]||"")}" placeholder="Spieler ${i+1}" autocomplete="off" maxlength="24"></label>`).join("");
   const passt=Z.packs.length===Z.n*RUNDEN;$("kopie").hidden=$("startbereich").hidden=!passt;$("los").textContent=passt?"Neu auslosen":"Packs auslosen";sicher=0;
   const z={};if(passt)for(const p of Z.packs){const[b,n]=p.split("|");(z[b]=z[b]||[]).push(n)}
   $("liste").innerHTML=Object.entries(z).map(([b,l])=>`<figure><img src="../chaos/${b}.jpg" alt="${esc(A[b].t)}">Pack ${l.join(" und ")}</figure>`).join("");
-  $("start").textContent=nr()?nr()>=Z.packs.length?"Ergebnis zeigen":"Event fortsetzen":"Event starten";$("neu").hidden=!nr()}
+  $("start").textContent=nr()?nr()>=Z.packs.length?"Ergebnis zeigen":"Event fortsetzen":"Event starten";$("neu").hidden=!nr()&&!Z.folge.length}
 $("namen").oninput=e=>{Z.namen[+e.target.id.slice(1)]=e.target.value;merk()};
-const aendern=d=>{if(nr()&&!confirmKnopf($("los")))return;Z.n=Math.max(2,Math.min(12,Z.n+d));Z.packs=[];Z.zuege=[];merk();vor()};
-function confirmKnopf(k){if(Date.now()-sicher<4000)return true;sicher=Date.now();const t=k.textContent;k.textContent="Es sind schon Packs gezogen. Nochmal drücken löscht sie";setTimeout(()=>{if(phase==="vor")k.textContent=t},4000);return false}
+const aendern=d=>{if((nr()||Z.t.runden.length)&&!confirmKnopf($("los")))return;Z.n=Math.max(2,Math.min(12,Z.n+d));Z.packs=[];Z.zuege=[];Z.folge=[];Z.t={runden:[],raus:[]};merk();vor()};
+function confirmKnopf(k){if(Date.now()-sicher<4000)return true;sicher=Date.now();const t=k.textContent;k.textContent=nr()?"Es sind schon Packs gezogen. Nochmal drücken löscht sie":"Das Turnier läuft schon. Nochmal drücken löscht es";setTimeout(()=>{if(phase==="vor")k.textContent=t},4000);return false}
 $("wen").onclick=()=>aendern(-1);$("mehr").onclick=()=>aendern(1);
 $("los").onclick=()=>{if(nr()&&!confirmKnopf($("los")))return;auslosen();vor()};
-$("neu").onclick=()=>{if(!confirmKnopf($("neu")))return;Z.zuege=[];merk();vor()};
+$("neu").onclick=()=>{if(nr()&&!confirmKnopf($("neu")))return;Z.zuege=[];Z.folge=[];Z.plan=null;merk();vor()};
 $("kopie").onclick=async()=>{const t="Chaos Draft, "+Z.packs.length+" Packs:\n"+Z.packs.map(p=>"- "+packText(p)).join("\n");try{await navigator.clipboard.writeText(t);$("kopie").textContent="Kopiert"}catch(e){$("kopie").textContent="Kopieren geht hier nicht"}setTimeout(()=>$("kopie").textContent="Packliste kopieren",1800)};
-$("start").onclick=()=>{$("start").blur();nr()>=Z.packs.length?ende():bereit()};$("zurueck").onclick=vor;
+$("start").onclick=()=>{$("start").blur();weiter()};$("zurueck").onclick=vor;$("zumturnier").onclick=$("endeturnier").onclick=()=>turnier();
+$("namen").onkeydown=e=>{if(e.key!=="Enter")return;const n=$("s"+(+e.target.id.slice(1)+1));n?n.focus():e.target.blur()};
+const weiter=()=>nr()>=Z.packs.length?ende():losen()?lostrommel():bereit();
 document.querySelectorAll(".logo").forEach(l=>logoZeigen(l));
 const spielKl=(...k)=>$("spiel").className=k.join(" ");
 const breite=()=>Math.round(Math.min(innerWidth*.19,innerHeight*.33));
-function kopf(k=nr()){$("vor").hidden=$("ende").hidden=true;$("spiel").hidden=false;$("dran").innerHTML=`${esc(name(wer(k)))}<small>Pack ${Math.floor(k/Z.n)+1} von ${RUNDEN}</small>`;$("rest").textContent=uebrig().length}
+function kopf(k=nr()){const i=wer(k);$("vor").hidden=$("ende").hidden=$("turnier").hidden=true;$("spiel").hidden=false;$("dran").innerHTML=i===undefined?`Wer buzzert?<small>${Z.n-Z.folge.length} von ${Z.n} noch im Topf</small>`:`${esc(name(i))}<small>Pack ${k%RUNDEN+1} von ${RUNDEN}</small>`;$("rest").textContent=uebrig().length;
+  const p=Math.floor(k/RUNDEN)*RUNDEN;$("meine").innerHTML=i===undefined?"":Z.zuege.slice(p,k).map(x=>`<img src="../chaos/${x.split("|")[0]}.jpg" alt="${esc(A[x.split("|")[0]].t)}">`).join("")}
+// ---- Namensauslosung
+const topf=()=>Array.from({length:Z.n},(_,i)=>i).filter(i=>!Z.folge.includes(i));
+function trommel(l,text){$("mitte").className="";const z=Math.min(innerHeight*.19,innerWidth*.14),w=Math.min(1100,innerWidth*.84)*.93,g=i=>Math.min(.78,w/(z*.57*name(i).length)).toFixed(3);
+  $("mitte").innerHTML=`<div id="auslosung"><p>${text}</p><div style="position:relative"><div id="walze"><ol>${l.map(i=>`<li style="--g:${g(i)}">${esc(name(i))}</li>`).join("")}</ol></div><i id="walzenrahmen"></i></div><div id="schon">${Z.folge.map((i,k)=>`<span>${k+1}. <b>${esc(name(i))}</b></span>`).join("")}</div></div>`;return $("walze").firstChild}
+function lostrommel(){phase="lostrommel";spielKl("klein");kopf();const t=topf(),l=misch([...t,...t,...t]).slice(0,3);if(l.length===3&&t.length>2){const m=misch([...t]);l.splice(0,3,...m.slice(0,3))}while(l.length<3)l.push(t[0]);
+  const ol=trommel(l,Z.folge.length?t.length>1?"Wer ist der Nächste?":"Und zum Schluss":"Wer fängt an?");ol.style.filter="blur(7px)";ol.style.opacity=.45;$("tipp").textContent="Buzzer drücken: Name auslosen"}
+async function lose(){phase="lost";const t=topf(),i=t[Math.floor(Math.random()*t.length)],vorher=Z.folge.length;
+  Z.folge.push(i);merk();                                                       // wie bei den Packs: erst speichern, dann zeigen
+  wecken();$("tipp").textContent="";const N=t.length>1?30+Math.floor(Math.random()*5):3,l=[];while(l.length<N+2){const m=misch([...t]);if(l.length&&t.length>1&&m[0]===l.at(-1))m.push(m.shift());l.push(...m)}l.length=N+2;l[N]=i;if(t.length>1)for(const j of[N-1,N+1])if(l[j]===i)l[j]=misch(t.filter(x=>x!==i&&x!==l[j-1]))[0]??t.find(x=>x!==i);
+  Z.folge.pop();const ol=trommel(l,vorher?t.length>1?"Der Nächste ist":"Und zum Schluss":"Den Anfang macht");Z.folge.push(i);const h=ol.firstChild.getBoundingClientRect().height,ruhig=matchMedia("(prefers-reduced-motion: reduce)").matches,dauer=t.length>1&&!ruhig?3600:500,ziel=-(N-1)*h;let alt=-1;
+  await new Promise(f=>{let s0=0;const m=j=>{if(phase!=="lost")return f();s0||=j;const p=Math.min(1,(j-s0)/dauer),o=1-Math.pow(1-p,3.4),y=ziel*o;ol.style.transform=`translateY(${y}px)`;const z=Math.round(-y/h);if(z!==alt){alt=z;klang.tick(p)}p<1?requestAnimationFrame(m):f()};requestAnimationFrame(m);setTimeout(f,dauer+2500)});
+  if(phase!=="lost")return;ol.style.transform=`translateY(${ziel}px)`;ol.children[N].className="sie";$("auslosung").classList.add("da");klang.halt();phase="name";kopf();$("tipp").textContent=name(i)+", drück den Buzzer dreimal!";
+  setTimeout(()=>phase==="name"&&bereit(),2600)}
 function buehne(){$("mitte").className="";$("mitte").innerHTML='<div class="bahn"><div class="fenster"></div><i class="rahmen"></i></div>';$("mitte").firstChild.style.setProperty("--b",breite()+"px");return $("mitte").firstChild}
-function bereit(){phase="bereit";spielKl();kopf();const b=buehne(),w=breite();b.querySelector(".rahmen").style.opacity=.35;bandRuhe(b.querySelector(".fenster"),uebrig().map(p=>p.split("|")[0]),{pfad:"../chaos/",breite:w,abstand:22});$("tipp").textContent="Drück den Buzzer!"}
-// Niemand soll zwei starke Packs bekommen, solange es anders geht
-function ziehe(r){const k=nr(),hat=new Set(Z.zuege.map((p,i)=>stark(p)?wer(i):-1)),s=r.filter(stark),offen=new Set();for(let i=k;i<Z.packs.length;i++)if(!hat.has(wer(i)))offen.add(wer(i));
-  let l=hat.has(wer(k))?r.filter(p=>!stark(p)):s.length&&s.length>=offen.size&&letzte(k)?s:r;if(!l.length)l=r;return l[Math.floor(Math.random()*l.length)]}
-const letzte=k=>k+Z.n>=Z.packs.length;
-async function fahr(){phase="faehrt";spielKl();const r=uebrig(),p=ziehe(r),k=nr(),b=buehne(),s=p.split("|")[0];$("tipp").textContent="";
+function bereit(){phase="bereit";spielKl();kopf();const b=buehne(),w=breite();b.querySelector(".rahmen").style.opacity=.35;bandRuhe(b.querySelector(".fenster"),uebrig().map(p=>p.split("|")[0]),{pfad:"../chaos/",breite:w,abstand:22});$("tipp").textContent=name(wer(nr()))+", drück den Buzzer!"}
+// Jeder bekommt drei verschiedene Sorten und höchstens ein episches Pack. Damit alle Startplätze gleiche Chancen haben, werden vor dem
+// ersten Druck Dreierstapel gemischt und zufällig auf die Plätze gelegt (Z.plan). Zu sehen ist davon nichts.
+function planen(){const sorte=p=>p.split("|")[0],doppelt=q=>Z.packs.filter(x=>sorte(x)===sorte(q)).length>1;
+  for(const streng of[true,false])for(let v=0;v<400;v++){const h=Array.from({length:Z.n},()=>[]);
+    if(misch([...Z.packs]).sort((a,b)=>stark(b)-stark(a)||doppelt(b)-doppelt(a)).every(q=>{const f=h.filter(x=>x.length<RUNDEN&&!x.some(y=>sorte(y)===sorte(q))&&!(streng&&stark(q)&&x.some(stark)));if(!f.length)return false;const m=Math.min(...f.map(x=>x.length)),g=f.filter(x=>x.length===m);g[Math.floor(Math.random()*g.length)].push(q);return true}))return misch(h).flatMap(x=>misch(x))}
+  return misch([...Z.packs])}
+function ziehe(r){const k=nr();if((Z.plan||[]).length!==Z.packs.length||Z.zuege.some((p,i)=>Z.plan[i]!==p)||[...Z.plan].sort().join()!==[...Z.packs].sort().join())Z.plan=k?[...Z.zuege,...misch([...r])]:planen();return Z.plan[k]}
+async function fahr(){phase="faehrt";spielKl();kopf();const r=uebrig(),p=ziehe(r),k=nr(),b=buehne(),s=p.split("|")[0];$("tipp").textContent="";
   // Gezogen wird vorher und gleich gespeichert: Auch ein Absturz ändert das Ergebnis nicht
   Z.zuege.push(p);merk();
   const dauer=6700+Math.random()*700;$("spiel").style.setProperty("--typ",A[s].c);wecken();klang.buzzer(dauer/1000);naechste=beispiele(A[s]);naechste.forEach(x=>{new Image().src=x[1]});
@@ -119,14 +160,33 @@ let naechste=[];
 async function zeig(p,k){const h=naechste,s=A[p.split("|")[0]],b=$("mitte").querySelector(".bahn");
   klang.runter(.78);await bandAblegen(b,()=>{spielKl("klein");$("mitte").classList.add("abgelegt");$("mitte").insertAdjacentHTML("beforeend",`<div id="zeig"><img src="../chaos/${s.b}.jpg" alt=""><div class="info"><b style="color:${s.c}">${esc(s.t)}</b><p>${esc(s.i)}</p></div><div id="karten">${h.map(([n,u])=>`<figure><img src="${u}" alt="${esc(n)}" onerror="this.parentNode.remove()">könnte drin sein</figure>`).join("")}</div></div>`);return $("zeig").firstElementChild});
   if(phase!=="steht")return;phase="zeig";kopf(k);$("mitte").classList.add("gelandet");h.forEach((_,i)=>setTimeout(()=>phase==="zeig"&&klang.karte(i),450+i*250));
-  $("tipp").textContent=nr()>=Z.packs.length?"Buzzer drücken: alle Packs zeigen":"Buzzer drücken: "+name(wer(nr()))+" ist dran"}
-function ende(){phase="ende";$("vor").hidden=$("spiel").hidden=true;$("ende").hidden=false;$("tisch").innerHTML=Array.from({length:Z.n},(_,i)=>`<section><h2>${esc(name(i))}</h2><div>${Z.zuege.filter((_,k)=>wer(k)===i).map(p=>`<img src="../chaos/${p.split("|")[0]}.jpg" alt="${esc(A[p.split("|")[0]].t)}">`).join("")}</div></section>`).join("")}
-function buzzer(){if(phase==="bereit")fahr();else if(phase==="zeig")nr()>=Z.packs.length?ende():bereit()}
-addEventListener("keydown",e=>{if(phase==="vor")return;if(e.key==="Enter"||e.key===" "){e.preventDefault();if(!e.repeat)buzzer()}
-  else if(e.key==="Backspace"&&phase!=="faehrt"&&phase!=="steht"&&nr()){e.preventDefault();Z.zuege.pop();merk();bereit()}
-  else if(e.key==="Escape"&&phase!=="faehrt")vor();
-  else if(/^f$/i.test(e.key))document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().catch(()=>{});
+  frei=Date.now()+900;$("tipp").textContent=nr()>=Z.packs.length?"Buzzer drücken: alle Packs zeigen":losen()?"Buzzer drücken: nächsten Namen auslosen":name(wer(k))+", drück nochmal: Pack "+(nr()%RUNDEN+1)+" von "+RUNDEN}
+let frei=0;                                                                     // kurz nach dem Aufdecken zählt ein Doppeldruck nicht
+function ende(){phase="ende";$("vor").hidden=$("spiel").hidden=$("turnier").hidden=true;$("ende").hidden=false;$("tisch").innerHTML=Z.folge.map((i,k)=>`<section><h2>${k+1}. ${esc(name(i))}</h2><div>${Z.zuege.slice(k*RUNDEN,k*RUNDEN+RUNDEN).map(p=>`<img src="../chaos/${p.split("|")[0]}.jpg" alt="${esc(A[p.split("|")[0]].t)}">`).join("")}</div></section>`).join("")}
+function buzzer(){if(phase==="lostrommel")lose();else if(phase==="name"||phase==="bereit")fahr();else if(phase==="zeig"&&Date.now()>frei)nr()>=Z.packs.length?ende():losen()?(lostrommel(),lose()):fahr()}
+// ---- Turnier im Schweizer System
+const T=()=>Z.t;let tsicher="";
+function turnier(){phase="turnier";stille();$("vor").hidden=$("spiel").hidden=$("ende").hidden=true;$("turnier").hidden=false;const R=T().runden,akt=R.at(-1),soll=Math.max(rundenZahl(Z.n-T().raus.length),1),voll=akt&&rundeFertig(akt),tab=tabelle(T(),Z.n),aus=voll&&R.length>=soll,erste=tab.filter(x=>x.platz===1);
+  const seite=(p,i,g,feld,k)=>`<div><div class="wer${fertig(p)&&p[feld]>p[feld==="ga"?"gb":"ga"]?" sieg":""}">${esc(name(i))}</div><div class="siege" role="group" aria-label="Gewonnene Spiele von ${esc(name(i))}">${[0,1,2].map(v=>`<button data-k="${k}" data-f="${feld}" data-v="${v}" aria-pressed="${g===v}">${v}</button>`).join("")}</div></div>`;
+  $("turnier").innerHTML=`<h1>${akt?`Runde ${R.length} <span>von ${Math.max(soll,R.length)}</span>`:"Turnier <span>Schweizer System</span>"}</h1>
+  ${aus?`<div id="sieger">${erste.length>1?"Geteilter Sieg: ":"Sieger: "}${erste.map(x=>esc(name(x.i))).join(" und ")}<small>${tab.filter(x=>x.platz>1).slice(0,2).map(x=>`${x.platz}. ${esc(name(x.i))}`).join(", ")}</small></div>`:""}
+  <div class="spalten"><section>${akt?`<h2>Partien</h2>${akt.paare.map((p,k)=>p.b<0?`<div class="partie"><small>Spielfrei</small><div class="wer" style="margin:0">${esc(name(p.a))}</div><i></i><small>zählt als 2:0</small></div>`:`<div class="partie"><small>Tisch ${k+1}</small>${seite(p,p.a,p.ga,"ga",k)}<i>gegen</i>${seite(p,p.b,p.gb,"gb",k)}</div>`).join("")}<p>Klick bei jedem Spieler an, wie viele Spiele er gewonnen hat.</p>`:`<p>${Z.n} Spieler, ${soll} ${soll>1?"Runden":"Runde"}. Gespielt wird auf zwei gewonnene Spiele. Ein Sieg gibt 3 Punkte, ein Unentschieden 1 Punkt.${Z.n%2?" Weil ihr ungerade seid, hat in jeder Runde einer spielfrei und bekommt dafür 3 Punkte.":""}</p>`}
+    <div class="reihe" style="margin-top:18px">${!akt?'<button class="a" data-t="weiter">Runde 1 auslosen</button>':`<button ${voll&&!aus?'class="a"':""} data-t="weiter" ${voll?"":"disabled style='opacity:.45'"}>${aus?"Zusatzrunde auslosen":`Runde ${R.length+1} auslosen`}</button><button data-t="zurueck">${tsicher==="zurueck"?"Nochmal drücken: Runde löschen":"Runde "+R.length+" löschen"}</button>`}<button data-t="raus">Zur Übersicht</button></div></section>
+  <section><h2>Tabelle</h2><table id="tabelle"><thead><tr><th>Platz</th><th>Name</th><th class="z">Punkte</th><th class="z">S / U / N</th><th class="z">Gegner</th><th></th></tr></thead><tbody>${tab.map(x=>`<tr${x.raus?' class="raus"':""}><td>${x.platz}</td><td>${esc(name(x.i))}</td><td class="z"><b>${x.punkte}</b></td><td class="z">${x.s} / ${x.u} / ${x.v}</td><td class="z">${x.gegner.length?Math.round(x.omw*100)+" %":"–"}</td><td><button data-raus="${x.i}">${x.raus?"wieder dabei":"steigt aus"}</button></td></tr>`).join("")}</tbody></table><p style="margin-top:12px">Bei gleichen Punkten steht vorne, wer die stärkeren Gegner hatte. Danach zählen die gewonnenen Spiele.</p></section></div>`}
+$("turnier").onclick=e=>{const b=e.target.closest("button");if(!b)return;const t=T(),akt=t.runden.at(-1),d=b.dataset;
+  if(d.v!==undefined){const p=akt.paare[+d.k],f=d.f,a=f==="ga"?"gb":"ga";p[f]=p[f]===+d.v?null:+d.v;if(p[f]===2&&p[a]===2)p[a]=null;tsicher=""}
+  else if(d.raus!==undefined){const i=+d.raus;if(t.raus.includes(i))t.raus=t.raus.filter(x=>x!==i);else if(Z.n-t.raus.length>2)t.raus.push(i)}
+  else if(d.t==="weiter"){if(akt&&!rundeFertig(akt))return;t.runden.push(paaren(t,Z.n));tsicher="";wecken();klang.karte(1)}
+  else if(d.t==="zurueck"){if(tsicher!=="zurueck"&&akt.paare.some(p=>p.b>=0&&(p.ga!==null||p.gb!==null)))tsicher="zurueck";else{t.runden.pop();tsicher=""}}
+  else if(d.t==="raus")return vor();
+  const war=t.runden.length&&rundeFertig(t.runden.at(-1))&&t.runden.length>=rundenZahl(Z.n-t.raus.length)&&d.v!==undefined;merk();turnier();if(war){wecken();klang.offen()}
+  if(d.v!==undefined)$("turnier").querySelector(`[data-k="${d.k}"][data-f="${d.f}"][data-v="${d.v}"]`)?.focus()};
+addEventListener("keydown",e=>{if(phase==="vor")return;if(phase==="turnier"||phase==="ende"&&document.activeElement!==document.body){if(e.key==="Escape")vor();else if(/^f$/i.test(e.key))voll();return}if(e.key==="Enter"||e.key===" "){e.preventDefault();if(!e.repeat)buzzer()}
+  else if(e.key==="Backspace"&&!["faehrt","steht","lost"].includes(phase)&&(nr()||Z.folge.length)){e.preventDefault();Z.folge.length>nr()/RUNDEN&&nr()%RUNDEN===0?Z.folge.pop():Z.zuege.pop();merk();weiter()}
+  else if(e.key==="Escape"&&phase!=="faehrt"&&phase!=="lost")vor();
+  else if(/^f$/i.test(e.key))voll();
   else if(/^t$/i.test(e.key)){tonSetzen(!tonAn());$("tipp").textContent=tonAn()?"Ton an":"Ton aus"}});
+const voll=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().catch(()=>{});
 $("spiel").onclick=buzzer;
 for(const s of SORTEN){new Image().src=`../chaos/${s.b}.jpg`}
 vor();

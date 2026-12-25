@@ -31,9 +31,11 @@ def _alter(p, zuletzt):
     return alter
 
 def _macht(p, x):
-    """Wie oft kommt ein Pack dran, verglichen mit einem normalen? Power halb so oft, andere Packs mit einer Power-9-Karte drei Viertel."""
+    """Wie oft kommt ein Pack dran, verglichen mit einem normalen? Power halb so oft, Collector und andere Packs mit einer Power-9-Karte drei Viertel."""
     if x["t"] == "Power":
         return .5
+    if x["t"] == "Collector":
+        return .75
     neun = {k["id"] for k in p["karten"] + (p.get("extra") or []) if k["name"] in P9}
     return .75 if neun & set(x["k"]) else 1
 

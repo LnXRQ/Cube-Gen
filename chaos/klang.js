@@ -38,10 +38,10 @@ export const tonLaeuft = () => !an() || !!K && K.ctx.state === "running";
 // Nach dem Buzzern: Ton-Ausgabe freigeben, damit Musik aus anderen Apps weiterlaufen kann
 export function schlafen(nach = 2500) { clearTimeout(ruhe); ruhe = setTimeout(() => { try { if (K) K.ctx.suspend().catch(() => {}); } catch (e) {} sitzung("auto"); }, nach); }
 // ---- Fertige Sounds
-export const STILE = [["kino", "Kinotrailer"], ["chor", "Chor und Orchester"], ["bass", "Bass-Drop"], ["arena", "Arena"], ["magie", "Legendär"]];
-export function stilArt() { let a = ""; try { a = localStorage.getItem("chaos-klang"); } catch (e) {} return a === "wechsel" || STILE.some(x => x[0] === a) ? a : "kino"; }
+export const STILE = [["magie", "Legendär"], ["kino", "Kinotrailer"], ["chor", "Chor und Orchester"], ["bass", "Bass-Drop"], ["arena", "Arena"]];
+export function stilArt() { let a = ""; try { a = localStorage.getItem("chaos-klang"); } catch (e) {} return a === "wechsel" || STILE.some(x => x[0] === a) ? a : "magie"; }
 export function stilSetzen(a) { try { localStorage.setItem("chaos-klang", a); } catch (e) {} }
-const DATEI = {}, HOLT = {}; let stil = "kino";
+const DATEI = {}, HOLT = {}; let stil = "magie";
 export function laden(name) {
   return HOLT[name] ??= fetch(new URL(`sound/${name}.mp3`, import.meta.url)).then(a => { if (!a.ok) throw 0; return a.arrayBuffer(); })
     .then(b => new Promise((ja, nein) => { const c = K ? K.ctx : new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(2, 1, 44100); const p = c.decodeAudioData(b, ja, nein); if (p && p.catch) p.catch(nein); }))
