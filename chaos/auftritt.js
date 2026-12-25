@@ -74,14 +74,14 @@ vec3 fx(vec2 q){ float s=smoothstep(.2,.85,t); vec2 a=an(mix(vec2(.12,.42),vec2(
 oldschool: {oben: 1, f: [.52, .68], z: [1.14, 1.04], r: .006, x: `
 vec3 fx(vec2 q){ vec2 w=an(vec2(.905,.235)),r=q-w; float k=exp(-dot(r,r)*42.); q=w+dreh(k*t*3.4)*r; vec2 a=an(vec2(.405,.865)); float F=hub(.24,.42,t)*(1.-hub(1.35,1.75,t)); q+=(vec2(n2(q*14.+vec2(0.,t*9.)),n2(q*14.+9.-vec2(0.,t*9.)))-.5)*.012*F;
   vec3 c=B(q); vec2 z=normalize(vec2(1.,-.36)),p=q-a; float x=dot(p,z),y=dot(p,vec2(-z.y,z.x))+.05*sin(x*5.-t*8.)*x; float L=2.6*hub(.24,.62,t),b=.028+x*.3; float n=fbm(vec2(x*3.4-t*9.5,y/b*1.25+3.))*1.15+.45*fbm(vec2(x*8.-t*17.,y*11.));
-  float f=(1.-smoothstep(.15,1.15,abs(y)/b+.35*x/2.))*smoothstep(-.015,.02,x)*smoothstep(L,L*.55,x)*F; float fl=f*(.02+pow(n,1.5)*1.5); c*=1.+F*1.5*vec3(1.,.5,.18)*exp(-length(p-z*.45)*1.5)*(.8+.3*sin(t*41.)); c*=1.-.35*F*(1.-smoothstep(0.,1.,f*2.));
+  float f=(1.-smoothstep(.15,1.15,abs(y)/b+.35*x/2.))*smoothstep(-.015,.02,x)*smoothstep(L,L*.55,x)*F; float fl=f*(.02+pow(n,1.5)*1.5); c*=1.+F*1.5*vec3(1.,.5,.18)*exp(-length(p-z*.45)*1.5)*(.92+.08*sin(t*15.)); c*=1.-.35*F*(1.-smoothstep(0.,1.,f*2.));
   c=mix(c,feu(fl*1.05),smoothstep(.12,.42,fl)); c+=vec3(1.,.5,.15)*pow(max(0.,1.-abs(y)/(b*2.6)),2.)*smoothstep(L,0.,x)*step(0.,x)*.45*F; c+=vec3(1.,.55,.2)*(staub(q,15.,vec2(.9,-.5),.08)+staub(q+4.,24.,vec2(1.3,-.7),.09))*F*1.6; return c; }`},
 block: {f: [.5, .47], z: [1.22, 1.05], w: .94, x: `
 vec3 fx(vec2 q){ vec3 c=B(q)*1.05; float T=hub(.2,1.5,t),of=.1+1.5*smoothstep(.22,1.35,t); vec2 w=vec2(t*.95,t*.1); float a=fbm(q*2.1+w+fbm(q*3.-w)*1.1),b=fbm(q*4.6+w*2.1+4.); float l=length((q-an(vec2(.5,.47)))*vec2(1.,.75));
   float D=smoothstep(.3,.72,a*.75+b*.35+.55*smoothstep(of-.75,of+.1,l)-.12); float vorn=smoothstep(.12,.42,lum(c)); D*=mix(.32+.68*(1.-hub(.3,.65,t)),1.,vorn); D=max(D,1.-smoothstep(.2,.55,t+.18*a));
   vec3 n=mix(vec3(.62,.72,.86),vec3(.97,.98,1.),b*.9+.25); c=mix(c,n,clamp(D,0.,1.)*.96); float s=smoothstep(.78,1.,n2(vec2(q.x*1.5+t*9.,q.y*52.+q.x*4.)))*n2(q*3.+t); c+=s*.22*T; return c; }`},
 urza: {f: [.51, .4], z: [1.24, 1.06], r: .003, x: `
-vec3 fx(vec2 q){ vec2 a=an(vec2(.525,.135)); vec3 b=B(q); float k=floor(t*17.),E=hub(.22,.3,t)*(1.-.75*hub(1.45,1.8,t)),fl=E*(.55+.75*h1(vec2(k,1.)))+puls(.26,.03,5.); float l=length(q-a); vec3 c=b*(.8-.25*E)+pow(b,vec3(.58))*vec3(.62,.85,1.5)*fl*1.15*exp(-l*1.15);
+vec3 fx(vec2 q){ vec2 a=an(vec2(.525,.135)); vec3 b=B(q); float k=floor(t*17.),E=hub(.22,.3,t)*(1.-.75*hub(1.45,1.8,t)),fl=E*(.88+.16*n2(vec2(t*6.,1.)))+puls(.26,.03,5.); float l=length(q-a); vec3 c=b*(.8-.25*E)+pow(b,vec3(.58))*vec3(.62,.85,1.5)*fl*1.15*exp(-l*1.15);
   float s=0.; for(int i=0;i<7;i++){ float j=float(i),w=j*.8976+.5*h1(vec2(k,j))+.3,r=.38+.62*h1(vec2(k+3.,j)); s+=step(.24,h1(vec2(k,j+20.)))*bogen(q,a,a+vec2(cos(w)*1.15,sin(w))*r,k+j*7.,.3); }
   c+=vec3(.6,.8,1.)*s*E*1.2; c+=vec3(.55,.75,1.)*(.0075/(l*l+.006))*fl; c+=vec3(1.,.75,.45)*staub(q-a,20.,vec2(.1,.75),.09)*E*exp(-l*1.6)*2.2; return c; }`},
 collector: {f: [.5, .35], z: [1.14, 1.03], w: 1, x: `
@@ -115,7 +115,7 @@ vec3 fx(vec2 q){ vec3 b=B(q); float g=smoothstep(.12,.3,b.r-b.b)*smoothstep(.3,.
   c+=vec3(1.,.86,.5)*(staub(q,18.,vec2(.55,-.08),.075)+staub(q+3.,30.,vec2(.8,-.05),.1)*.7)*E; return c; }`},
 power: {f: [.37, .5], z: [1.36, 1.08], r: .004, x: `
 vec3 fx(vec2 q){ vec2 a=an(vec2(.35,.52)),r=q-a; float l=length(r),k=floor(t*20.),E=hub(.2,.3,t),x=max(0.,t-.3),ri=x*1.5,W=exp(-pow((l-ri)*13.,2.))*exp(-x*1.6)*step(.3,t); q-=normalize(r+.0001)*W*.05; vec3 b=B(q),c=b*(1.-.45*E*(1.-hub(1.2,1.7,t)));
-  float st=pow(str(r,3.6,t*1.2),2.6)*2.6,pu=.72+.28*h1(vec2(k,3.)); c+=b*vec3(1.25,1.15,.85)*E*.75*exp(-l*2.1)*pu; c+=vec3(1.,.93,.68)*(st*exp(-l*2.1)*.7+.003/(l*l+.0034))*E*pu;
+  float st=pow(str(r,3.6,t*1.2),2.6)*2.6,pu=.92+.08*n2(vec2(t*6.,3.)); c+=b*vec3(1.25,1.15,.85)*E*.75*exp(-l*2.1)*pu; c+=vec3(1.,.93,.68)*(st*exp(-l*2.1)*.7+.003/(l*l+.0034))*E*pu;
   float s=0.; for(int i=0;i<5;i++){ float j=float(i),z=j*1.2566+h1(vec2(k,j))*1.1; s+=step(.3,h1(vec2(k,j+30.)))*bogen(q,a,a+vec2(cos(z)*1.2,sin(z))*(.22+.5*h1(vec2(k+7.,j))),k+j*5.,.32); } c+=vec3(1.,.9,.6)*s*E*(1.-.6*hub(1.2,1.6,t));
   vec2 f=abs(r); c+=vec3(1.,.94,.75)*(.0016/(f.y+.0016)*exp(-f.x*2.4)+.0011/(f.x+.0016)*exp(-f.y*5.))*E*pu*1.1; c+=vec3(1.,.92,.65)*W*.5; return c; }`},
 forbidden: {f: [.52, .55], z: [1.14, 1.04], w: .82, r: .003, x: `
