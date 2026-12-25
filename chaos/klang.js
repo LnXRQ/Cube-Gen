@@ -77,6 +77,26 @@ export const spiele = {
   },
   // Beispielkarte klappt auf, i = 0 bis 3
   karte(k, t, i = 0) { rausch(k, t, .08, .6, {f: 1800, f2: 4200, q: .9}); ton(k, t + .03, [587, 740, 880, 1175][i % 4], .5, .24, {art: "triangle", hall: .5}); },
+  // Krasser Treffer: Anlauf, großer Schlag bei b Sekunden, Fanfare und zwei Schläge für den Schriftzug. Je Fassung anders gefärbt.
+  treffer(k, t, art = "splitter", b = 1.2) {
+    spannungAus(k, t); const s = t + b;
+    const anlauf = (f, f2, v = .3) => { rausch(k, t, b, v, {f, f2, q: 1.2, an: b * .85}); [55, 55.4, 82.4].forEach(x => ton(k, t, x, b * 1.05, .2, {art: "sawtooth", f2: x * 2, an: b * .8, tief: 700})); };
+    const donner = (z, v = 1) => { rausch(k, z, .12, .9 * v, {art: "highpass", f: 2400, hall: .4}); rausch(k, z, 1.6, .9 * v, {art: "lowpass", f: 900, f2: 60, hall: .5}); ton(k, z, 90, .9, .8 * v, {f2: 34}); };
+    if (art === "splitter") { anlauf(300, 3000, .2); [.22, .3, .62, .7, .78, .86].forEach((x, i) => { rausch(k, t + x, .05, .8, {f: 3200 + i * 500, q: 2.2, hall: .3}); rausch(k, t + x + .02, .03, .6, {art: "highpass", f: 5200}); }); }
+    if (art === "blitz") { rausch(k, t, b, .3, {art: "lowpass", f: 160, f2: 300, an: .3}); donner(t + .35, .45); donner(t + .85, .7); }
+    if (art === "meteor") { rausch(k, t + .1, .5, .5, {f: 500, f2: 4200, an: .3}); ton(k, t + .78, 1500, b - .76, .22, {art: "sawtooth", f2: 160, an: .1, tief: 2200}); rausch(k, t + .7, b - .68, .9, {f: 3200, f2: 260, q: .7, an: (b - .7) * .9}); }
+    if (art === "loch") { rausch(k, t, 1.7, .6, {f: 180, f2: 5200, q: 1.6, an: 1.6}); [110, 164.8, 220].forEach(x => ton(k, t, x, 1.75, .16, {art: "sawtooth", f2: x * 4, an: 1.5, tief: 1600})); }
+    if (art === "gold") { for (let i = 0; i < 16; i++) { const p = i / 16, z = t + b * (1 - (1 - p) ** 1.9); rausch(k, z, .05, .2 + .45 * p, {f: 900 + 2200 * p, q: 1.6}); ton(k, z, 440 * 2 ** (p * 2), .09, .1 + .1 * p, {art: "triangle"}); } }
+    // der große Schlag
+    donner(s, 1); ton(k, s, 150, 1.8, 1, {f2: 30, hall: .3}); ton(k, s, 58, 1.5, .8, {art: "triangle", f2: 29});
+    if (art === "splitter") for (let i = 0; i < 26; i++) ton(k, s + .02 + Math.random() ** 1.6 * 1.1, 2200 + Math.random() * 5200, .16 + Math.random() * .3, .07, {hall: .8});
+    if (art === "gold") for (let i = 0; i < 30; i++) { const z = s + .1 + Math.random() * 1.7, f = 2600 + Math.random() * 2400; ton(k, z, f, .22, .07, {hall: .4}); ton(k, z, f * 1.51, .16, .045, {hall: .4}); }
+    if (art === "meteor") rausch(k, s + .1, 2.2, .3, {art: "lowpass", f: 500, f2: 120, an: .2});
+    // Fanfare: Bläser in D-Dur, dann der volle Akkord mit dem Schriftzug
+    [[.22, [294, 440]], [.36, [370, 587]], [.5, [294, 440, 587, 740, 880]]].forEach(([d, l], i) => l.forEach(f => [1, 1.006].forEach(v => ton(k, s + d, f * v, i === 2 ? 1.9 : .17, i === 2 ? .12 : .16, {art: "sawtooth", an: .02, hall: .6, tief: 2600}))));
+    ton(k, s + .5, 98, .7, .8, {f2: 49}); rausch(k, s + .5, .2, .5, {art: "lowpass", f: 1600, f2: 200, hall: .3});
+    [2349, 2960, 3520, 4699].forEach((f, i) => ton(k, s + 1 + i * .07, f, .6, .05, {hall: 1}));
+  },
   // Folie reißt, p = wie weit schon auf
   riss(k, t, p = 0) { for (let i = 0; i < 3; i++) rausch(k, t + i * .012 + Math.random() * .01, .035, .4 + .5 * Math.random(), {f: 1500 + p * 2600 + Math.random() * 1200, q: 1.8}); rausch(k, t, .06, .25, {art: "highpass", f: 3200}); },
   // Pack ist offen: Karten steigen heraus

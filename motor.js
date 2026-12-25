@@ -30,6 +30,13 @@ def _alter(p, zuletzt):
             alter[k] = max(alter.get(k, 0), 8 - i)
     return alter
 
+def _macht(p, x):
+    """Wie oft kommt ein Pack dran, verglichen mit einem normalen? Power halb so oft, andere Packs mit einer Power-9-Karte drei Viertel."""
+    if x["t"] == "Power":
+        return .5
+    neun = {k["id"] for k in p["karten"] + (p.get("extra") or []) if k["name"] in P9}
+    return .75 if neun & set(x["k"]) else 1
+
 def _klasse(k):
     return "L" if k["land"] else k["fach"]
 
@@ -46,13 +53,13 @@ def _packs_bunt(p, alter, rnd, je=2):
         for i in topf["k"]:
             if i not in weg and i not in sperre:
                 vorrat.setdefault(_klasse(k_[i]), []).append(i)
-        bestes = None
+        bestes, mit = None, rnd.random() < .5
         for versuch in range(10):
             soll, k = dict(rnd.choice(topf["sig"])), []
             tabu = set()
-            if topf["t"] == "Power":        # immer zwei der Power 9
-                neun = sorted((i for l in vorrat.values() for i in l if k_[i]["name"] in P9), key=lambda i: (alter.get(i, 0), rnd.random()))
-                k += neun[:2]
+            neun = sorted((i for l in vorrat.values() for i in l if k_[i]["name"] in P9), key=lambda i: (alter.get(i, 0), rnd.random()))
+            if neun and (topf["t"] in ("Power", "Old School") or mit):        # höchstens eine Karte der Power 9 je Pack
+                k += neun[:1]
                 for i in k:
                     tabu.update(k_[i].get("feind") or [])
             fehlt = []
@@ -106,17 +113,21 @@ def _packs_ziehen(p, spieler, runden, rnd, alter=None):
         raise ValueError(f"Es sind {len(alle)} Packs ausgewählt, für {spieler} Spieler mit je {runden} Packs braucht es {n}.")
     # Packs mit lange nicht gesehenen Karten zuerst, jede Sorte höchstens zweimal
     alter = alter or {}
+    macht = [_macht(p, x) for x in alle]
     reihe = sorted(range(len(alle)), key=lambda i: (round(sum(alter.get(k, 0) for k in alle[i]["k"]) / 10), rnd.random()))
+    # Starke Packs sind seltener: Sie werden zuerst einzeln ausgelost, den Rest füllen normale Packs auf
+    stark = [i for i in reihe if macht[i] < 1]
+    drin = [i for i in stark if rnd.random() < n / len(alle) * macht[i]]
     wahl, je = [], {}
-    for i in reihe:
+    for i in drin + [i for i in reihe if macht[i] == 1]:
         if len(wahl) < n and je.get(alle[i]["t"], 0) < 2:
             wahl.append(i); je[alle[i]["t"]] = je.get(alle[i]["t"], 0) + 1
     wahl += [i for i in reihe if i not in wahl][:n - len(wahl)]
     for _ in range(300):
         rnd.shuffle(wahl)
-        if all(len({alle[wahl[r * spieler + s]]["t"] for r in range(runden)}) == runden for s in range(spieler)):
+        if all(len({alle[wahl[r * spieler + s]]["t"] for r in range(runden)}) == runden and (sum(macht[wahl[r * spieler + s]] < 1 for r in range(runden)) < 2 or len(drin) > spieler) for s in range(spieler)):
             break
-    return [[alle[wahl[r * spieler + s]] for s in range(spieler)] for r in range(runden)]
+    return [[{**alle[wahl[r * spieler + s]], "stark": macht[wahl[r * spieler + s]] < 1} for s in range(spieler)] for r in range(runden)]
 
 def _booster(z):
     """Welches Pack hältst du gerade in der Hand? (Nach dem Weitergeben ist es das eines anderen.)"""
@@ -200,7 +211,7 @@ def aufruf(op, roh):
                                        seed, picks=max(1, min(3, int(t.get("picks") or 1))), bot_stufe=t.get("bots") or "normal")
             finally:
                 draft._pakete = normal
-            z["chaos"] = [[{f: x[f] for f in ("t", "n", "u", "b", "c", "i") if f in x} for x in r] for r in gezogen]
+            z["chaos"] = [[{f: x[f] for f in ("t", "n", "u", "b", "c", "i", "stark") if f in x} for x in r] for r in gezogen]
             z["handy"] = True
             z["bunt"] = bunt
             return _aus(z, gezogen=[i for r in gezogen for x in r for i in x["k"]])

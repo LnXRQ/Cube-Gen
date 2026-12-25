@@ -9,6 +9,7 @@ import {HIGHLIGHTS} from "./chaos/highlights.js";
 import {packBauen} from "./chaos/aufreissen.js";
 import {logoZeigen} from "./chaos/logo.js";
 import {klang, wecken, schlafen, stille, tonAn, tonSetzen, tonLaeuft} from "./chaos/klang.js";
+import {TREFFER, SCHLAG, trefferArt, trefferSetzen, trefferLos, trefferZeigen} from "./chaos/treffer.js";
 const SCRYFALL = "https://api.scryfall.com";
 const BILDER = "karten-bilder-v1";
 const FARBEN = {W: "var(--W)", U: "var(--U)", B: "var(--B)", R: "var(--R)", G: "var(--G)"};
@@ -1237,7 +1238,8 @@ function zeichneTisch(c) {
     <div class="feld"><label>Bots</label><div class="segmente">${BOTS.map(([v, t]) => `<button type="button" data-bots="${v}" aria-pressed="${T.bots === v}">${t}</button>`).join("")}</div></div>
     ${benoetigt > c.karten.length ? `<p class="klein-text">Der Cube hat ${c.karten.length} Karten – die Booster werden etwas kleiner.</p>` : ""}
     ${c.packs ? `<div class="feld"><label>Packs</label><div class="segmente">${[["bunt", "Bunt gemischt"], ["event", "Wie am Event"]].map(([v, t]) => `<button type="button" data-packs="${v}" aria-pressed="${T.packs === v}">${t}</button>`).join("")}</div></div>
-    <p class="klein-text">${T.packs === "bunt" ? `Zum Üben: Jeder Draft bekommt ganz neue Packs aus einem Topf mit ${(c.karten.length + (c.extra || []).length).toLocaleString("de-DE")} Karten. Was zuletzt dran war, kommt erst später wieder. Neue Bilder lädt die App dabei nach, am besten im WLAN.` : `Genau deine ${chaosPacks(c).length} gewählten Packs, so wie du sie druckst. ${T.spieler * T.runden} davon werden gelost, darum siehst du vieles wieder.`}</p>` : ""}
+    <p class="klein-text">${T.packs === "bunt" ? `Zum Üben: Jeder Draft bekommt ganz neue Packs aus einem Topf mit ${(c.karten.length + (c.extra || []).length).toLocaleString("de-DE")} Karten. Was zuletzt dran war, kommt erst später wieder. Neue Bilder lädt die App dabei nach, am besten im WLAN.` : `Genau deine ${chaosPacks(c).length} gewählten Packs, so wie du sie druckst. ${T.spieler * T.runden} davon werden gelost, darum siehst du vieles wieder.`}</p>
+    <button type="button" class="quelle" id="t_treffer">${ICON.karten || ICON.liste}<span><b>Krasser Hit</b><small>Animation für die seltenen starken Packs ansehen und aussuchen</small></span></button>` : ""}
     <button type="button" class="gross" id="t_los">${motorBereit ? "Los" : "Los (Motor startet …)"}</button>`);
   const grenzen = {spieler: [2, 12], runden: [1, 5], groesse: [8, 20]};
   box.querySelectorAll("[data-f]").forEach(b => b.onclick = () => {
@@ -1252,6 +1254,7 @@ function zeichneTisch(c) {
   });
   box.querySelectorAll("[data-bots]").forEach(b => b.onclick = () => { T.bots = b.dataset.bots; zeichneTisch(c); });
   box.querySelectorAll("[data-packs]").forEach(b => b.onclick = () => { T.packs = b.dataset.packs; try { localStorage.setItem("chaos-packs", T.packs); } catch (e) {} zeichneTisch(c); });
+  if (c.packs) box.querySelector("#t_treffer").onclick = () => trefferBlatt(c);
   box.querySelector("#t_los").onclick = async ev => {
     if (c.packs) wecken();
     const b = ev.currentTarget; b.disabled = true; b.textContent = "Booster werden gepackt …";
@@ -1392,7 +1395,8 @@ function chaosBuzzern(nr) {
       box.onclick = null; box.classList.remove("faehrt"); box.classList.add("steht");
       const karten = chaosBeispiele(p.t), letzte = nr + 1 >= packs.length;
       sichern(undefined, nr + 1);
-      await pause(1100);                                   // kurz stehen lassen, dann fährt der Booster nach unten
+      if (p.stark) { await pause(650); if (box.hidden) return; await trefferSpielen(trefferLos(), p.b, box.querySelector(".treffer")); }
+      else await pause(1100);                              // kurz stehen lassen, dann fährt der Booster nach unten
       if (box.hidden) return;
       klang.runter(.78);
       await bandAblegen(box.querySelector(".band-bahn"), () => {
@@ -1410,6 +1414,15 @@ function chaosBuzzern(nr) {
       box.querySelector("#band_weiter").onclick = () => { wecken(); chaosBuzzern(nr + 1); };
     });
   };
+}
+// Starkes Pack gezogen: Animation über den ganzen Bildschirm
+const trefferSpielen = (art, b, bild) => trefferZeigen({bild: `chaos/${b}.jpg`, rect: bild && bild.getBoundingClientRect(), art, klang: a => klang.treffer(a, SCHLAG[a])});
+function trefferBlatt(c) {
+  const male = () => { box.querySelector("#tr_wahl").innerHTML = [...TREFFER, ["wechsel", "Jedes Mal anders"]].map(([a, n]) => `<button type="button" class="quelle" data-a="${a}" aria-pressed="${trefferArt() === a}"><span><b>${n}</b>${trefferArt() === a ? "<small>ausgewählt</small>" : ""}</span></button>`).join(""); };
+  const box = blatt(`<h2>Krasser Hit</h2><p class="klein-text">Power, Old School und das Forbidden-Pack mit Time Walk kommen seltener. Buzzerst du eins davon, läuft diese Animation. Tipp eine an, um sie anzusehen und zu nehmen.</p><div id="tr_wahl" style="display:grid;gap:8px"></div><button type="button" class="gross" id="tr_zu">Zurück zum Draft</button>`);
+  box.querySelector("#tr_zu").onclick = () => zeichneTisch(c);
+  let laeuft = false; male();
+  box.querySelector("#tr_wahl").onclick = async ev => { const k = ev.target.closest("[data-a]"); if (!k || laeuft) return; laeuft = true; trefferSetzen(k.dataset.a); male(); wecken(); await trefferSpielen(trefferLos(), "power"); laeuft = false; schlafen(); };
 }
 // Alle Packs sind gezogen: deine drei, dazu die der anderen
 function chaosUebersicht() {
