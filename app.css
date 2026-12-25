@@ -379,3 +379,8 @@ svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-l
 .zoom-ausgabe{position:absolute;left:0;right:0;bottom:calc(14px + env(safe-area-inset-bottom));margin:0;text-align:center;font-size:15px;color:#fff;text-shadow:0 1px 4px #000;pointer-events:none}
 #ch_inhalt h3{margin:0;font:var(--zier-w) 24px/1.1 var(--zier)}
 #ch_inhalt .abschnitt{margin-top:14px}
+/* Auswahl für Animation und Sound des epischen Packs */
+.wahl-reihe{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0}
+h3:has(+ .wahl-reihe){margin:0 0 -8px}
+.wahl-knopf{min-height:48px;padding:8px 10px;border-radius:12px;border:1px solid var(--eis-matt);background:rgba(3,12,17,.6);color:inherit;font:inherit;font-weight:700;font-size:16px}
+.wahl-knopf[aria-pressed=true]{background:#ffd54a;border-color:#ffd54a;color:#241a00}

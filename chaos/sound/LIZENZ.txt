@@ -1,0 +1,8 @@
+Die Sounds in diesem Ordner sind für diese App gemischt. Darin stecken Aufnahmen aus zwei freien Orchester-Sammlungen:
+
+Sonatina Symphonic Orchestra, Mattias Westlund und Peter Eastman, https://github.com/peastman/sso
+  Lizenz: Creative Commons Sampling Plus 1.0, https://creativecommons.org/licenses/sampling+/1.0/
+VSCO 2 Community Edition, Versilian Studios, https://github.com/sgossner/VSCO-2-CE
+  Lizenz: CC0 1.0
+
+Alles andere (Glas, Donner, Publikum, Bass, Einschläge) ist künstlich erzeugt.

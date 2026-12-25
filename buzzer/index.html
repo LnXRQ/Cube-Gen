@@ -9,7 +9,7 @@ html,body{height:100%;margin:0}body{background:var(--bg);color:var(--ink);font:5
 button,input{font:inherit;color:inherit}button{min-height:46px;padding:8px 18px;border:0;border-radius:8px;background:var(--feld);cursor:pointer;font-weight:800}
 button.a,button[aria-pressed=true]{background:var(--gold);color:#241a00}:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
 h1{font-weight:800;font-size:clamp(38px,6vw,76px);line-height:1;margin:0;color:var(--rosa);text-shadow:0 0 22px rgba(255,107,134,.55)}h1 span{color:var(--eis);text-shadow:0 0 18px rgba(133,224,240,.5)}
-h2{font-weight:800;font-size:26px;margin:0 0 10px}
+h2{font-weight:800;font-size:26px;margin:0 0 10px}h3{font-weight:800;font-size:18px;margin:16px 0 8px}
 #vor{max-width:1150px;margin:auto;padding:32px 20px 60px;display:grid;gap:28px}
 #vor p{margin:0;max-width:65ch;color:var(--leise)}
 .namen{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}.namen label{display:flex;gap:10px;align-items:center}
@@ -49,8 +49,8 @@ h2{font-weight:800;font-size:26px;margin:0 0 10px}
   <section><h2>Wer spielt mit?</h2><div class="reihe" style="margin-bottom:14px"><button id="wen" aria-label="Ein Spieler weniger">−</button><b id="zahl"></b><button id="mehr" aria-label="Ein Spieler mehr">+</button></div><div class="namen" id="namen"></div></section>
   <section><h2>Packs auslosen</h2><p>Mach das ein paar Tage vor dem Event. Dann weißt du, welche Packs du packen musst. Jede Sorte kommt höchstens zweimal vor, starke Packs sind seltener dabei.</p>
     <div class="reihe" style="margin-top:14px"><button class="a" id="los">Packs auslosen</button><button id="kopie" hidden>Packliste kopieren</button></div><div class="liste" id="liste" style="margin-top:18px"></div></section>
-  <section><h2>Krasser Hit</h2><p>Power, Old School und das Forbidden-Pack mit Time Walk sind seltener als die anderen. Bleibt das Band auf einem davon stehen, kommt eine dieser Animationen. Tipp eine an, um sie anzusehen und zu nehmen.</p>
-    <div class="reihe" id="treffer" style="margin-top:14px"></div></section>
+  <section><h2>Episches Pack</h2><p>Power, Old School und das Forbidden-Pack mit Time Walk sind seltener als die anderen. Bleibt das Band auf einem davon stehen, kommt diese Animation. Tipp etwas an, um es anzusehen und zu nehmen.</p><h3>Animation</h3>
+    <div class="reihe" id="treffer"></div><h3>Sound</h3><div class="reihe" id="klangwahl"></div></section>
   <section id="startbereich" hidden><h2>Los geht's</h2><p>Der Buzzer drückt Enter: einmal drücken startet das Band, es hält von selbst. Noch einmal drücken holt den Nächsten nach vorne. Rücktaste macht den letzten Zug rückgängig, F schaltet Vollbild ein, T schaltet den Ton um, Esc führt hierher zurück. Der Spielstand bleibt erhalten.</p>
     <div class="reihe" style="margin-top:14px"><button class="a" id="start">Event starten</button><button id="neu">Züge zurücksetzen</button></div></section>
 </main>
@@ -59,7 +59,7 @@ h2{font-weight:800;font-size:26px;margin:0 0 10px}
 <script src="../chaos/sorten.js"></script>
 <script type="module">
 import {bandFahren,bandRuhe,bandAblegen} from "../chaos/band.js";
-import {logoZeigen} from "../chaos/logo.js";import {klang,wecken,stille,tonAn,tonSetzen} from "../chaos/klang.js";import {TREFFER,SCHLAG,trefferArt,trefferSetzen,trefferLos,trefferZeigen} from "../chaos/treffer.js";
+import {logoZeigen} from "../chaos/logo.js";import {klang,STILE,stilArt,stilSetzen,trefferLaden,wecken,stille,tonAn,tonSetzen} from "../chaos/klang.js";import {TREFFER,SCHLAG,trefferArt,trefferSetzen,trefferLos,trefferZeigen} from "../chaos/treffer.js";
 const $=i=>document.getElementById(i),esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const A=Object.fromEntries(SORTEN.map(s=>[s.b,s])),RUNDEN=3;
 let Z={n:8,namen:[],packs:[],zuege:[],ton:true};try{Z={...Z,...JSON.parse(localStorage.getItem("chaos-buzzer")||"{}")}}catch(e){}
@@ -106,12 +106,12 @@ async function fahr(){phase="faehrt";spielKl();const r=uebrig(),p=ziehe(r),k=nr(
   Z.zuege.push(p);merk();
   const dauer=6700+Math.random()*700;$("spiel").style.setProperty("--typ",A[s].c);wecken();klang.buzzer(dauer/1000);naechste=beispiele(A[s]);naechste.forEach(x=>{new Image().src=x[1]});
   await bandFahren(b.querySelector(".fenster"),r.map(x=>x.split("|")[0]),s,{pfad:"../chaos/",breite:breite(),abstand:22,dauer,tick:klang.tick});
-  if(phase!=="faehrt")return;b.classList.add("steht");klang.halt();phase="steht";
+  if(phase!=="faehrt")return;b.classList.add("steht");klang.halt(stark(p));phase="steht";
   if(stark(p)){await new Promise(f=>setTimeout(f,650));if(phase!=="steht")return;await treffer(trefferLos(),s,b.querySelector(".treffer"));if(phase==="steht")zeig(p,k);return}
   setTimeout(()=>phase==="steht"&&zeig(p,k),1300)}
-const treffer=(art,b,bild)=>trefferZeigen({bild:`../chaos/${b}.jpg`,rect:bild&&bild.getBoundingClientRect(),art,klang:a=>klang.treffer(a,SCHLAG[a]),ziel:document.body});
-function trefferWahl(){$("treffer").innerHTML=[...TREFFER,["wechsel","Jedes Mal anders"]].map(([a,n])=>`<button data-a="${a}" aria-pressed="${trefferArt()===a}">${n}</button>`).join("")}
-let laeuft=false;$("treffer").onclick=async e=>{const b=e.target.closest("[data-a]");if(!b||laeuft)return;trefferSetzen(b.dataset.a);trefferWahl();laeuft=true;wecken();await treffer(trefferLos(),"power");laeuft=false};trefferWahl();
+const treffer=(art,b,bild)=>trefferZeigen({bild:`../chaos/${b}.jpg`,rect:bild&&bild.getBoundingClientRect(),art,bereit:trefferLaden,still:stille,klang:a=>klang.treffer(a,SCHLAG[a]),ziel:document.body});
+function trefferWahl(){const k=(f,l,j)=>[...l,["wechsel","Jedes Mal anders"]].map(([a,n])=>`<button data-${f}="${a}" aria-pressed="${j===a}">${n}</button>`).join("");$("treffer").innerHTML=k("a",TREFFER,trefferArt());$("klangwahl").innerHTML=k("s",STILE,stilArt())}
+let laeuft=false;$("treffer").onclick=$("klangwahl").onclick=async e=>{const b=e.target.closest("[data-a],[data-s]");if(!b||laeuft)return;b.dataset.a?trefferSetzen(b.dataset.a):stilSetzen(b.dataset.s);trefferWahl();laeuft=true;wecken();await treffer(trefferLos(),"power");laeuft=false};trefferWahl();
 let GEZ={};try{GEZ=JSON.parse(localStorage.getItem("chaos-buzzer-gezeigt")||"{}")}catch(e){}
 function beispiele(s,n=3){let war=GEZ[s.b]||[],frei=s.h.filter(x=>!war.includes(x[0]));if(frei.length<n){war=war.slice(-n);frei=s.h.filter(x=>!war.includes(x[0]))}
   const w=misch([...frei]).slice(0,n);GEZ[s.b]=[...war,...w.map(x=>x[0])];try{localStorage.setItem("chaos-buzzer-gezeigt",JSON.stringify(GEZ))}catch(e){}return w}

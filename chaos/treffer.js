@@ -1,4 +1,4 @@
-// Krasser Treffer: Wenn das Band auf einem der seltenen starken Packs hält, übernimmt eine Animation den ganzen Bildschirm.
+// Episches Pack: Wenn das Band auf einem der seltenen starken Packs hält, übernimmt eine Animation den ganzen Bildschirm.
 // Fünf Fassungen zur Auswahl, alles live gezeichnet. Für App und Buzzer-Programm.
 export const TREFFER = [["splitter", "Zersplittert"], ["blitz", "Blitzeinschlag"], ["meteor", "Meteor"], ["loch", "Schwarzes Loch"], ["gold", "Goldregen"]];
 const SCHLUESSEL = "chaos-treffer";
@@ -32,14 +32,15 @@ function zacken(x0, y0, x1, y1, streu, tiefe = 5) {      // gezackte Linie für 
 }
 function linie(c, l, bis = 1) { const n = Math.max(2, Math.ceil(l.length * bis)); c.beginPath(); c.moveTo(...l[0]); for (let i = 1; i < n; i++) c.lineTo(...l[i]); c.stroke(); }
 
-export async function trefferZeigen({bild, rect, art = trefferLos(), klang = () => {}, familie = "Barlow, system-ui, sans-serif", ziel = document.body} = {}) {
+export async function trefferZeigen({bild, rect, art = trefferLos(), klang = () => {}, bereit = null, still = () => {}, familie = "Barlow, system-ui, sans-serif", ziel = document.body} = {}) {
   const img = new Image(); img.src = bild; await new Promise(f => { img.onload = img.onerror = f; if (img.complete) f(); setTimeout(f, 1200); });
+  if (bereit) await Promise.race([bereit(art), new Promise(f => setTimeout(f, 1500))]);
   try { await Promise.race([document.fonts.load(`800 60px ${familie}`), new Promise(f => setTimeout(f, 500))]); } catch (e) {}
   const W = innerWidth, H = innerHeight, q = Math.min(2, devicePixelRatio || 1, Math.sqrt(2600000 / (W * H))), lw = document.createElement("canvas"); lw.className = "treffer-buehne"; lw.dataset.art = art;
-  lw.width = W * q; lw.height = H * q; lw.style.cssText = "position:fixed;inset:0;width:100%;height:100%;z-index:60;pointer-events:auto;touch-action:none"; lw.setAttribute("role", "img"); lw.setAttribute("aria-label", "Krasser Hit! Eins der seltenen starken Packs.");
+  lw.width = W * q; lw.height = H * q; lw.style.cssText = "position:fixed;inset:0;width:100%;height:100%;z-index:60;pointer-events:auto;touch-action:none"; lw.setAttribute("role", "img"); lw.setAttribute("aria-label", "Episches Pack! Eins der seltenen starken Packs.");
   const c = lw.getContext("2d"), F = FARBEN[art], G = GRUND[art], B = SCHLAG[art], DAUER = B + 2.75;
   const ph = Math.min(H * .45, W * .6 * 760 / 480), pw = ph * 480 / 760, cx = W / 2, cy = H * .37, R0 = rect && rect.width ? {x: rect.left + rect.width / 2, y: rect.top + rect.height / 2, s: rect.width / pw} : {x: cx, y: cy, s: .6};
-  const gr = Math.min(W * .165, H * .088), T1 = schrift("KRASSER", gr, familie, ["#fff", "#e9f4ff", "#9fc4f2"]), T2 = schrift("HIT!", gr * 2.15, familie, ["#fffbe0", "#ffd54a", "#ff9a1f"]);
+  const gr = Math.min(W * .165, H * .088), T1 = schrift("EPISCHES", gr, familie, ["#fff", "#e9f4ff", "#9fc4f2"]), T2 = schrift("PACK!", gr * 1.95, familie, ["#fffbe0", "#ffd54a", "#ff9a1f"]);
   const ty1 = cy + ph * .5 + gr * .12, ty2 = ty1 + gr * 1.42, gross = Math.hypot(W, H), eck = Math.min(W, H);
   // Teilchen: x, y, Tempo, Leben, Größe, Farbe, Schwere
   const T = [], neu = (n, f) => { for (let i = 0; i < n; i++) T.push(f(i)); }, spritz = (n, v, s = 1, g = 0) => neu(n, () => { const w = zuf(0, TAU), k = zuf(.15, 1) * v; return {x: cx, y: cy, vx: Math.cos(w) * k, vy: Math.sin(w) * k, l: 0, m: zuf(.6, 1.9), s: zuf(5, 18) * s, f: F[Math.floor(zuf(0, 3))], g}; });
@@ -63,7 +64,7 @@ export async function trefferZeigen({bild, rect, art = trefferLos(), klang = () 
   };
   const ring = (t, von, f, tempo = 1, dick = 26) => { const p = st(t, von, von + .85 / tempo); if (p <= 0 || p >= 1) return; c.save(); c.globalAlpha = (1 - p) ** 1.4; c.lineWidth = dick * M * (1 - p) + 1; c.strokeStyle = f; c.beginPath(); c.arc(cx, cy, aus3(p) * gross * .7, 0, TAU); c.stroke(); c.restore(); };
   const teilchen = dt => { for (let i = T.length - 1; i >= 0; i--) { const p = T[i]; p.l += dt; if (p.l > p.m) { T.splice(i, 1); continue; } const b = Math.exp(-1.7 * dt); p.vx *= b; p.vy = p.vy * b + p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; licht(p.x, p.y, p.s * M * (1 - .5 * p.l / p.m), p.f, 1 - (p.l / p.m) ** 2); } };
-  const titel = t => {                                   // KRASSER fährt herein, HIT! knallt darunter
+  const titel = t => {                                   // EPISCHES fährt herein, PACK! knallt darunter
     const a = st(t, B + .22, B + .5), b = st(t, B + .5, B + .78); if (!a) return;
     c.save(); c.translate(cx, 0); c.transform(1, -.07, 0, 1, 0, 0);
     c.globalAlpha = Math.min(1, a * 2); c.drawImage(T1, -T1.width / 2 + (1 - aus3(a)) * -W * .7, ty1);
@@ -128,7 +129,7 @@ export async function trefferZeigen({bild, rect, art = trefferLos(), klang = () 
     c.setTransform(q, 0, 0, q, 0, 0); c.fillStyle = `rgb(${G})`; c.fillRect(0, 0, W, H); strahlen(0, .5); pack(cx, cy, 1); titel(B + 1); klang(art); await new Promise(f => setTimeout(f, 2200)); lw.remove(); return art;
   }
   klang(art);
-  let ende = false, vorher = 0, geknallt = false, beginn = 0; lw.onclick = ev => { ev.stopPropagation(); if (beginn && performance.now() - beginn > (B + 1) * 1000) beginn = Math.min(beginn, performance.now() - (DAUER - .4) * 1000); };
+  let ende = false, vorher = 0, geknallt = false, beginn = 0; lw.onclick = ev => { ev.stopPropagation(); if (beginn && performance.now() - beginn > (B + 1) * 1000 && performance.now() - beginn < (DAUER - .4) * 1000) still(); if (beginn && performance.now() - beginn > (B + 1) * 1000) beginn = Math.min(beginn, performance.now() - (DAUER - .4) * 1000); };
   await new Promise(fertig => {
     const zeichne = jetzt => {
       if (ende) return; if (!beginn) beginn = vorher = jetzt; const t = lw.halt ?? (jetzt - beginn) / 1000, dt = lw.halt === undefined ? Math.min(.05, Math.max(0, (jetzt - vorher) / 1000)) : .016; vorher = jetzt;
