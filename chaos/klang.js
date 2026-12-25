@@ -90,6 +90,8 @@ export const spiele = {
     [294, 440, 587, 740, 880, 1175].forEach((f, i) => { ton(k, t + i * .035, f, 1.7 - i * .1, .17, {art: "triangle", hall: .7}); ton(k, t + i * .035, f * 2.003, .8, .05, {hall: .7}); });
     [2349, 2960, 3520, 4699].forEach((f, i) => ton(k, t + .28 + i * .07, f, .5, .05, {hall: 1})); rausch(k, t + .05, 1.1, .07, {art: "highpass", f: 6500, an: .15, hall: .5});
   },
+  // Auftritt einer Sorte: fertig gemischte Datei, sonst der normale Halt
+  auftritt(k, t, b) { spannungAus(k, t); if (!datei(k, t, "auftritt-" + b)) spiele.halt(k, t); },
   // Der Booster fährt nach unten und setzt auf
   runter(k, t, dauer = .8) {
     rausch(k, t, dauer, .75, {f: 2600, f2: 260, q: 1.1, an: dauer * .4, hall: .2}); ton(k, t, 520, dauer, .16, {f2: 120, an: .1});

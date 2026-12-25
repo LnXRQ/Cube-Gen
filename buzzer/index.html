@@ -16,6 +16,7 @@ h2{font-weight:800;font-size:26px;margin:0 0 10px}h3{font-weight:800;font-size:1
 .namen input{flex:1;min-width:0;min-height:46px;padding:8px 12px;border:0;border-radius:8px;background:var(--feld)}
 .reihe{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
 .liste{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:14px}.liste figure{margin:0;text-align:center;font-weight:800}.liste img{width:100%;border-radius:8px;display:block;margin-bottom:6px}
+.sorten{grid-template-columns:repeat(auto-fill,minmax(84px,1fr));align-items:start}.sorten button{font-size:15px;padding:0;background:none;display:block;width:100%;line-height:1.15}.sorten button:hover img{outline:3px solid var(--gold)}
 .liste small{display:block;font-weight:500;color:var(--leise)}
 #spiel{height:100%;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr auto;overflow:hidden}
 #oben{display:flex;justify-content:space-between;align-items:center;gap:20px;padding:2.2vh 3vw 0}#oben h1{font-size:min(5.4vw,8vh)}
@@ -69,6 +70,8 @@ h2{font-weight:800;font-size:26px;margin:0 0 10px}h3{font-weight:800;font-size:1
     <div class="reihe" style="margin-top:14px"><button class="a" id="los">Packs auslosen</button><button id="kopie" hidden>Packliste kopieren</button></div><div class="liste" id="liste" style="margin-top:18px"></div></section>
   <section><h2>Episches Pack</h2><p>Power, Collector, Old School und das Forbidden-Pack mit Time Walk sind seltener als die anderen. Bleibt das Band auf einem davon stehen, kommt diese Animation. Tipp etwas an, um es anzusehen und zu nehmen.</p><h3>Animation</h3>
     <div class="reihe" id="treffer"></div><h3>Sound</h3><div class="reihe" id="klangwahl"></div></section>
+  <section id="auftritte"><h2>Auftritt der Sorten</h2><p>Bleibt das Band auf einem normalen Pack stehen, füllt sein Gemälde kurz den ganzen Bildschirm, jede Sorte auf ihre Art. Tipp eine an, um sie anzusehen. Der Abend dauert dadurch nicht länger. Epische Packs behalten ihre eigene Animation.</p>
+    <div class="reihe" style="margin-top:14px"><button id="auftrittan"></button><button id="auftrittalle">Alle nacheinander zeigen</button></div><div class="liste sorten" id="sortenliste" style="margin-top:18px"></div></section>
   <section id="startbereich" hidden><h2>Los geht's</h2><p>Der Buzzer drückt Enter. Der erste Druck lost einen Namen aus. Dieser Spieler drückt dreimal, jeder Druck zieht ein Pack. Der nächste Druck lost den nächsten Namen aus. Rücktaste nimmt den letzten Schritt zurück, F schaltet Vollbild ein, T schaltet den Ton um, Esc führt hierher zurück. Der Spielstand bleibt erhalten.</p>
     <div class="reihe" style="margin-top:14px"><button class="a" id="start">Event starten</button><button id="neu">Züge zurücksetzen</button></div></section>
   <section><h2>Turnier nach dem Draft</h2><p>Schweizer System: In der ersten Runde wird gelost, danach spielen immer die gegeneinander, die etwa gleich viele Punkte haben. Niemand trifft zweimal auf denselben Gegner.</p><div class="reihe" style="margin-top:14px"><button class="a" id="zumturnier">Turnier öffnen</button></div></section>
@@ -79,7 +82,7 @@ h2{font-weight:800;font-size:26px;margin:0 0 10px}h3{font-weight:800;font-size:1
 <script src="../chaos/sorten.js"></script>
 <script type="module">
 import {bandFahren,bandRuhe,bandAblegen} from "../chaos/band.js";
-import {logoZeigen} from "../chaos/logo.js";import {klang,STILE,stilArt,stilSetzen,trefferLaden,wecken,stille,tonAn,tonSetzen} from "../chaos/klang.js";import {TREFFER,SCHLAG,trefferArt,trefferSetzen,trefferLos,trefferZeigen} from "../chaos/treffer.js";import {paaren,tabelle,fertig,rundeFertig,rundenZahl} from "./turnier.js";
+import {logoZeigen} from "../chaos/logo.js";import {klang,STILE,stilArt,stilSetzen,laden,trefferLaden,wecken,stille,tonAn,tonSetzen} from "../chaos/klang.js";import {TREFFER,SCHLAG,trefferArt,trefferSetzen,trefferLos,trefferZeigen} from "../chaos/treffer.js";import {auftrittLaden,auftrittVorbereiten,auftrittZeigen,auftrittAn,auftrittSetzen} from "../chaos/auftritt.js";import {paaren,tabelle,fertig,rundeFertig,rundenZahl} from "./turnier.js";
 const $=i=>document.getElementById(i),esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const A=Object.fromEntries(SORTEN.map(s=>[s.b,s])),RUNDEN=3;
 let Z={n:8,namen:[],packs:[],zuege:[],folge:[],t:{runden:[],raus:[]},ton:true};try{Z={...Z,...JSON.parse(localStorage.getItem("chaos-buzzer")||"{}")}}catch(e){}
@@ -99,7 +102,7 @@ const uebrig=()=>{const r=[...Z.packs];for(const z of Z.zuege)r.splice(r.indexOf
 // Z.folge: ausgeloste Reihenfolge der Spieler. Jeder zieht seine drei Packs am Stück.
 const nr=()=>Z.zuege.length,wer=k=>Z.folge[Math.floor(k/RUNDEN)],losen=()=>nr()<Z.packs.length&&Z.folge.length===nr()/RUNDEN;
 const packText=p=>{const[b,n]=p.split("|");return A[b].t+" · Pack "+n+(A[b].u?" ("+A[b].u[n-1]+")":"")};
-function vor(){phase="vor";stille();$("vor").hidden=false;$("spiel").hidden=$("ende").hidden=$("turnier").hidden=true;$("zumturnier").textContent=Z.t.runden.length?"Turnier fortsetzen":"Turnier öffnen";$("zahl").textContent=Z.n+" Spieler";
+function vor(){phase="vor";stille();$("auftritt")?.remove();$("vor").hidden=false;$("spiel").hidden=$("ende").hidden=$("turnier").hidden=true;$("zumturnier").textContent=Z.t.runden.length?"Turnier fortsetzen":"Turnier öffnen";$("zahl").textContent=Z.n+" Spieler";
   $("namen").innerHTML=Array.from({length:Z.n},(_,i)=>`<label><b>${i+1}</b><input id="s${i}" value="${esc(Z.namen[i]||"")}" placeholder="Spieler ${i+1}" autocomplete="off" maxlength="24"></label>`).join("");
   const passt=Z.packs.length===Z.n*RUNDEN;$("kopie").hidden=$("startbereich").hidden=!passt;$("los").textContent=passt?"Neu auslosen":"Packs auslosen";sicher=0;
   const z={};if(passt)for(const p of Z.packs){const[b,n]=p.split("|");(z[b]=z[b]||[]).push(n)}
@@ -112,7 +115,7 @@ $("wen").onclick=()=>aendern(-1);$("mehr").onclick=()=>aendern(1);
 $("los").onclick=()=>{if(nr()&&!confirmKnopf($("los")))return;auslosen();vor()};
 $("neu").onclick=()=>{if(nr()&&!confirmKnopf($("neu")))return;Z.zuege=[];Z.folge=[];Z.plan=null;merk();vor()};
 $("kopie").onclick=async()=>{const t="Chaos Draft, "+Z.packs.length+" Packs:\n"+Z.packs.map(p=>"- "+packText(p)).join("\n");try{await navigator.clipboard.writeText(t);$("kopie").textContent="Kopiert"}catch(e){$("kopie").textContent="Kopieren geht hier nicht"}setTimeout(()=>$("kopie").textContent="Packliste kopieren",1800)};
-$("start").onclick=()=>{$("start").blur();weiter()};$("zurueck").onclick=vor;$("zumturnier").onclick=$("endeturnier").onclick=()=>turnier();
+$("start").onclick=()=>{$("start").blur();weiter();if(auftrittAn())auftrittVorbereiten(uebrig().filter(p=>!stark(p)).map(p=>p.split("|")[0]))};$("zurueck").onclick=vor;$("zumturnier").onclick=$("endeturnier").onclick=()=>turnier();
 $("namen").onkeydown=e=>{if(e.key!=="Enter")return;const n=$("s"+(+e.target.id.slice(1)+1));n?n.focus():e.target.blur()};
 const weiter=()=>nr()>=Z.packs.length?ende():losen()?lostrommel():bereit();
 document.querySelectorAll(".logo").forEach(l=>logoZeigen(l));
@@ -145,20 +148,30 @@ function ziehe(r){const k=nr();if((Z.plan||[]).length!==Z.packs.length||Z.zuege.
 async function fahr(){phase="faehrt";spielKl();kopf();const r=uebrig(),p=ziehe(r),k=nr(),b=buehne(),s=p.split("|")[0];$("tipp").textContent="";
   // Gezogen wird vorher und gleich gespeichert: Auch ein Absturz ändert das Ergebnis nicht
   Z.zuege.push(p);merk();
-  const dauer=6700+Math.random()*700;$("spiel").style.setProperty("--typ",A[s].c);wecken();klang.buzzer(dauer/1000);naechste=beispiele(A[s]);naechste.forEach(x=>{new Image().src=x[1]});
+  const dauer=6700+Math.random()*700;$("spiel").style.setProperty("--typ",A[s].c);wecken();klang.buzzer(dauer/1000);naechste=beispiele(A[s]);naechste.forEach(x=>{new Image().src=x[1]});const zeigen=auftrittAn()&&!stark(p);if(zeigen){laden("auftritt-"+s);setTimeout(()=>auftrittLaden(s,"../chaos/"),350)}
   await bandFahren(b.querySelector(".fenster"),r.map(x=>x.split("|")[0]),s,{pfad:"../chaos/",breite:breite(),abstand:22,dauer,tick:klang.tick});
-  if(phase!=="faehrt")return;b.classList.add("steht");klang.halt(stark(p));phase="steht";
+  if(phase!=="faehrt")return;b.classList.add("steht");phase="steht";
+  if(zeigen){await new Promise(f=>setTimeout(f,170));if(phase!=="steht")return;const bild=b.querySelector(".treffer");if(await auftritt(A[s],bild,()=>{if(phase!=="steht")return null;aufbauen(p);bild.style.visibility="hidden";return $("zeig").firstElementChild.getBoundingClientRect()})){if(phase==="steht")zeig(p,k,true);return}if(phase!=="steht")return}
+  klang.halt(stark(p));
   if(stark(p)){await new Promise(f=>setTimeout(f,650));if(phase!=="steht")return;await treffer(trefferLos(),s,b.querySelector(".treffer"));if(phase==="steht")zeig(p,k);return}
   setTimeout(()=>phase==="steht"&&zeig(p,k),1300)}
+const auftritt=(s,bild,voll)=>auftrittZeigen({b:s.b,name:s.t,farbe:s.c,pfad:"../chaos/",rect:bild&&bild.getBoundingClientRect(),voll,klang:klang.auftritt});
 const treffer=(art,b,bild)=>trefferZeigen({bild:`../chaos/${b}.jpg`,rect:bild&&bild.getBoundingClientRect(),art,bereit:trefferLaden,still:stille,klang:a=>klang.treffer(a,SCHLAG[a]),ziel:document.body});
 function trefferWahl(){const k=(f,l,j)=>[...l,["wechsel","Jedes Mal anders"]].map(([a,n])=>`<button data-${f}="${a}" aria-pressed="${j===a}">${n}</button>`).join("");$("treffer").innerHTML=k("a",TREFFER,trefferArt());$("klangwahl").innerHTML=k("s",STILE,stilArt())}
 let laeuft=false;$("treffer").onclick=$("klangwahl").onclick=async e=>{const b=e.target.closest("[data-a],[data-s]");if(!b||laeuft)return;b.dataset.a?trefferSetzen(b.dataset.a):stilSetzen(b.dataset.s);trefferWahl();laeuft=true;wecken();await treffer(trefferLos(),"power");laeuft=false};trefferWahl();
+// Startseite: Auftritte einzeln oder alle nacheinander ansehen
+$("sortenliste").innerHTML=SORTEN.map(s=>`<button data-b="${s.b}"><img src="../chaos/${s.b}.jpg" alt="" loading="lazy">${esc(s.t)}</button>`).join("");
+const schalter=()=>{$("auftrittan").textContent=auftrittAn()?"Auftritte: an":"Auftritte: aus";$("auftrittan").setAttribute("aria-pressed",auftrittAn())};$("auftrittan").onclick=()=>{auftrittSetzen(!auftrittAn());schalter()};schalter();
+async function vorfuehren(l){if(laeuft)return;laeuft=true;wecken();for(const s of l){if(phase!=="vor")break;await Promise.all([auftrittLaden(s.b,"../chaos/"),laden("auftritt-"+s.b)]);await auftritt(s,$("sortenliste").querySelector(`[data-b=${s.b}] img`));if(l.length>1)await new Promise(f=>setTimeout(f,350))}laeuft=false}
+$("sortenliste").onclick=e=>{const b=e.target.closest("[data-b]");if(b)vorfuehren([A[b.dataset.b]])};$("auftrittalle").onclick=()=>vorfuehren(SORTEN);if(location.hash==="#auftritte")addEventListener("load",()=>setTimeout(()=>$("auftritte").scrollIntoView(),60));
+if(navigator.serviceWorker?.controller)setTimeout(async()=>{for(const s of SORTEN)await fetch(`../chaos/bild/${s.b}.webp`).catch(()=>{})},4000);   // fürs Event ohne Internet schon einmal speichern
 let GEZ={};try{GEZ=JSON.parse(localStorage.getItem("chaos-buzzer-gezeigt")||"{}")}catch(e){}
 function beispiele(s,n=3){let war=GEZ[s.b]||[],frei=s.h.filter(x=>!war.includes(x[0]));if(frei.length<n){war=war.slice(-n);frei=s.h.filter(x=>!war.includes(x[0]))}
   const w=misch([...frei]).slice(0,n);GEZ[s.b]=[...war,...w.map(x=>x[0])];try{localStorage.setItem("chaos-buzzer-gezeigt",JSON.stringify(GEZ))}catch(e){}return w}
 let naechste=[];
-async function zeig(p,k){const h=naechste,s=A[p.split("|")[0]],b=$("mitte").querySelector(".bahn");
-  klang.runter(.78);await bandAblegen(b,()=>{spielKl("klein");$("mitte").classList.add("abgelegt");$("mitte").insertAdjacentHTML("beforeend",`<div id="zeig"><img src="../chaos/${s.b}.jpg" alt=""><div class="info"><b style="color:${s.c}">${esc(s.t)}</b><p>${esc(s.i)}</p></div><div id="karten">${h.map(([n,u])=>`<figure><img src="${u}" alt="${esc(n)}" onerror="this.parentNode.remove()">könnte drin sein</figure>`).join("")}</div></div>`);return $("zeig").firstElementChild});
+function aufbauen(p){const h=naechste,s=A[p.split("|")[0]];spielKl("klein");$("mitte").classList.add("abgelegt");$("mitte").insertAdjacentHTML("beforeend",`<div id="zeig"><img src="../chaos/${s.b}.jpg" alt=""><div class="info"><b style="color:${s.c}">${esc(s.t)}</b><p>${esc(s.i)}</p></div><div id="karten">${h.map(([n,u])=>`<figure><img src="${u}" alt="${esc(n)}" onerror="this.parentNode.remove()">könnte drin sein</figure>`).join("")}</div></div>`);return $("zeig").firstElementChild}
+async function zeig(p,k,liegt){const h=naechste,b=$("mitte").querySelector(".bahn");
+  if(!liegt){klang.runter(.78);await bandAblegen(b,()=>aufbauen(p))}
   if(phase!=="steht")return;phase="zeig";kopf(k);$("mitte").classList.add("gelandet");h.forEach((_,i)=>setTimeout(()=>phase==="zeig"&&klang.karte(i),450+i*250));
   frei=Date.now()+900;$("tipp").textContent=nr()>=Z.packs.length?"Buzzer drücken: alle Packs zeigen":losen()?"Buzzer drücken: nächsten Namen auslosen":name(wer(k))+", drück nochmal: Pack "+(nr()%RUNDEN+1)+" von "+RUNDEN}
 let frei=0;                                                                     // kurz nach dem Aufdecken zählt ein Doppeldruck nicht
