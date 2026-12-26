@@ -73,6 +73,7 @@ let motorBereit = false;
 rufe("bereit").then(() => { motorBereit = true; }).catch(e => hinweis("Draft-Motor startet nicht: " + e.message, 6000));
 
 // ================================================================ Zustand und kleine Helfer
+const CHAOS_ROTATION = "2026-12-26";
 const S = {cubes: [], drafts: [], wahl: null, z: null, a: null, draftId: null, auswahl: [], laedt: new Map(), D: null, ansicht: "start",
   db: null, dbLaedt: null};
 const zahl = n => Number(n || 0).toLocaleString("de-DE");
@@ -130,6 +131,13 @@ $("#zoom").onclick = () => { $("#zoom").hidden = true; };
 async function ladeAlles() {
   try { S.db = (await hole("meta", "karten")) || null; } catch (e) { S.db = null; }
   S.cubes = (await alle("cubes")).sort((a, b) => (b.zeit_geladen || 0) - (a.zeit_geladen || 0));
+  // Nach der kompletten Rotation der Event-Packs gilt einmalig wieder die voreingestellte Auswahl
+  try {
+    if (localStorage.getItem("chaos-rotation") !== CHAOS_ROTATION) {
+      for (const c of S.cubes.filter(x => x.packs && Object.keys(x.auswahl || {}).length)) { c.auswahl = {}; await lege("cubes", c); }
+      localStorage.setItem("chaos-rotation", CHAOS_ROTATION);
+    }
+  } catch (e) {}
   S.drafts = (await alle("drafts")).sort((a, b) => b.aktualisiert - a.aktualisiert);
   if (!S.cubes.some(c => c.id === S.wahl)) S.wahl = (S.cubes[0] || {}).id || null;
 }
@@ -1003,7 +1011,7 @@ function standardProBooster(hat, booster, groesse, format) {
   return Object.fromEntries(FACH_NAME.map(([f], i) => [f, n[i]]));
 }
 
-// Chaos Draft: je Sorte vier Vorschläge, zwei davon kommen in den Draft. Ohne eigene Auswahl gelten die voreingestellten (std in der Cube-Datei).
+// Chaos Draft: je Sorte vier Vorschläge, zwei davon kommen in den Draft (die Rotation steht oben in CHAOS_ROTATION). Ohne eigene Auswahl gelten die voreingestellten (std in der Cube-Datei).
 const chaosStandard = (c, t) => { const l = c.packs.filter(p => p.t === t && p.std).map(p => p.n); return l.length ? l : [1, 2]; };
 const chaosWahl = (c, t) => (c.auswahl || {})[t] || chaosStandard(c, t);
 // Beim Block steht dabei, welche Blöcke vorkommen können: deine gewählten Packs oder beim Üben alle
