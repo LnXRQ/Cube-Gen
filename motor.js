@@ -31,13 +31,13 @@ def _alter(p, zuletzt):
     return alter
 
 def _macht(p, x):
-    """Wie oft kommt ein Pack dran, verglichen mit einem normalen? Power halb so oft, Collector und andere Packs mit einer Power-9-Karte drei Viertel."""
+    """Wie oft kommt ein Pack dran, verglichen mit einem normalen? Power halb so oft, Collector und andere Packs mit einer Power-9-Karte drei Viertel. Old School zählt erst mit zweien."""
     if x["t"] == "Power":
         return .5
     if x["t"] == "Collector":
         return .75
     neun = {k["id"] for k in p["karten"] + (p.get("extra") or []) if k["name"] in P9}
-    return .75 if neun & set(x["k"]) else 1
+    return .75 if len(neun & set(x["k"])) >= (2 if x["t"] == "Old School" else 1) else 1
 
 def _klasse(k):
     return "L" if k["land"] else k["fach"]
@@ -60,8 +60,8 @@ def _packs_bunt(p, alter, rnd, je=2):
             soll, k = dict(rnd.choice(topf["sig"])), []
             tabu = set()
             neun = sorted((i for l in vorrat.values() for i in l if k_[i]["name"] in P9), key=lambda i: (alter.get(i, 0), rnd.random()))
-            if neun and (topf["t"] in ("Power", "Old School") or mit):        # höchstens eine Karte der Power 9 je Pack
-                k += neun[:1]
+            if neun and (topf["t"] in ("Power", "Old School") or mit):        # höchstens eine Karte der Power 9 je Pack, bei Old School zwei
+                k += neun[:2 if topf["t"] == "Old School" else 1]
                 for i in k:
                     tabu.update(k_[i].get("feind") or [])
             fehlt = []

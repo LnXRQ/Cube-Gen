@@ -4,7 +4,15 @@ export const TREFFER = [["splitter", "Zersplittert"], ["blitz", "Blitzeinschlag"
 const SCHLUESSEL = "chaos-treffer";
 export function trefferArt() { let a = ""; try { a = localStorage.getItem(SCHLUESSEL); } catch (e) {} return a === "wechsel" || TREFFER.some(x => x[0] === a) ? a : "splitter"; }
 export function trefferSetzen(a) { try { localStorage.setItem(SCHLUESSEL, a); } catch (e) {} }
-export const trefferLos = () => { const a = trefferArt(); return a === "wechsel" ? TREFFER[Math.floor(Math.random() * TREFFER.length)][0] : a; };
+// "Jedes Mal anders": alle fünf kommen einmal dran, erst dann wird neu gemischt. Nie zweimal dieselbe hintereinander
+export const trefferLos = () => {
+  const a = trefferArt(); if (a !== "wechsel") return a;
+  let l = []; try { l = JSON.parse(localStorage.getItem(SCHLUESSEL + "-stapel") || "[]"); } catch (e) {}
+  let {rest = [], letzte = ""} = Array.isArray(l) ? {} : l; rest = rest.filter(x => TREFFER.some(t => t[0] === x));
+  if (!rest.length) { rest = TREFFER.map(x => x[0]); for (let i = rest.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [rest[i], rest[j]] = [rest[j], rest[i]]; } if (rest[0] === letzte) rest.push(rest.shift()); }
+  letzte = rest.shift(); try { localStorage.setItem(SCHLUESSEL + "-stapel", JSON.stringify({rest, letzte})); } catch (e) { return TREFFER[Math.floor(Math.random() * TREFFER.length)][0]; }
+  return letzte;
+};
 // Wann der große Schlag kommt (Sekunden). Der Klang richtet sich danach.
 export const SCHLAG = {splitter: 1.05, blitz: 1.5, meteor: 1.35, loch: 1.95, gold: 1.25};
 

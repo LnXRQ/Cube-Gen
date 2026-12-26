@@ -169,7 +169,8 @@ let GEZ={};try{GEZ=JSON.parse(localStorage.getItem("chaos-buzzer-gezeigt")||"{}"
 function beispiele(s,n=3){let war=GEZ[s.b]||[],frei=s.h.filter(x=>!war.includes(x[0]));if(frei.length<n){war=war.slice(-n);frei=s.h.filter(x=>!war.includes(x[0]))}
   const w=misch([...frei]).slice(0,n);GEZ[s.b]=[...war,...w.map(x=>x[0])];try{localStorage.setItem("chaos-buzzer-gezeigt",JSON.stringify(GEZ))}catch(e){}return w}
 let naechste=[];
-function aufbauen(p){const h=naechste,s=A[p.split("|")[0]];spielKl("klein");$("mitte").classList.add("abgelegt");$("mitte").insertAdjacentHTML("beforeend",`<div id="zeig"><img src="../chaos/${s.b}.jpg" alt=""><div class="info"><b style="color:${s.c}">${esc(s.t)}</b><p>${esc(s.i)}</p></div><div id="karten">${h.map(([n,u])=>`<figure><img src="${u}" alt="${esc(n)}" onerror="this.parentNode.remove()">könnte drin sein</figure>`).join("")}</div></div>`);return $("zeig").firstElementChild}
+const sorteText=s=>{const l=s.b==="block"&&s.u?s.w.map(n=>s.u[n-1]):[];return l.length?s.i.replace(/\.$/,"")+": "+l.join(" oder ")+".":s.i};
+function aufbauen(p){const h=naechste,s=A[p.split("|")[0]];spielKl("klein");$("mitte").classList.add("abgelegt");$("mitte").insertAdjacentHTML("beforeend",`<div id="zeig"><img src="../chaos/${s.b}.jpg" alt=""><div class="info"><b style="color:${s.c}">${esc(s.t)}</b><p>${esc(sorteText(s))}</p></div><div id="karten">${h.map(([n,u])=>`<figure><img src="${u}" alt="${esc(n)}" onerror="this.parentNode.remove()">könnte drin sein</figure>`).join("")}</div></div>`);return $("zeig").firstElementChild}
 async function zeig(p,k,liegt){const h=naechste,b=$("mitte").querySelector(".bahn");
   if(!liegt){klang.runter(.78);await bandAblegen(b,()=>aufbauen(p))}
   if(phase!=="steht")return;phase="zeig";kopf(k);$("mitte").classList.add("gelandet");h.forEach((_,i)=>setTimeout(()=>phase==="zeig"&&klang.karte(i),450+i*250));

@@ -1006,6 +1006,11 @@ function standardProBooster(hat, booster, groesse, format) {
 // Chaos Draft: je Sorte vier Vorschläge, zwei davon kommen in den Draft. Ohne eigene Auswahl gelten die voreingestellten (std in der Cube-Datei).
 const chaosStandard = (c, t) => { const l = c.packs.filter(p => p.t === t && p.std).map(p => p.n); return l.length ? l : [1, 2]; };
 const chaosWahl = (c, t) => (c.auswahl || {})[t] || chaosStandard(c, t);
+// Beim Block steht dabei, welche Blöcke vorkommen können: deine gewählten Packs oder beim Üben alle
+const sorteText = (p, packs) => {
+  const l = p.t === "Block" ? [...new Set((packs || []).filter(x => x.t === "Block" && x.u).map(x => x.u === "Khans" ? "Khans of Tarkir" : x.u))] : [];
+  return l.length ? `${p.i.replace(/\.$/, "")}: ${l.length > 1 ? l.slice(0, -1).join(", ") + " oder " + l.at(-1) : l[0]}.` : p.i;
+};
 const chaosPacks = c => c.packs.filter(p => chaosWahl(c, p.t).includes(p.n));
 const packName = p => `Pack ${p.n}${p.u ? " · " + p.u : ""}`;
 function chaosBlatt(c) {
@@ -1023,7 +1028,7 @@ function chaosBlatt(c) {
       b.setAttribute("aria-pressed", i === akt); b.querySelector("i").textContent = n === 2 ? "" : `${n}/2`;
     });
     const t = sorten[akt], alle4 = c.packs.filter(x => x.t === t), w = chaosWahl(c, t), p = alle4.find(x => x.n === nr) || alle4[0], drin = w.includes(p.n);
-    box.querySelector("#ch_inhalt").innerHTML = `<h3 style="color:${esc(p.c)}">${esc(t)}</h3><p class="klein-text">${esc(p.i)}</p>
+    box.querySelector("#ch_inhalt").innerHTML = `<h3 style="color:${esc(p.c)}">${esc(t)}</h3><p class="klein-text">${esc(sorteText(p, alle4))}</p>
       <div class="segmente ch-wahl">${alle4.map(x => `<button type="button" data-p="${x.n}" aria-pressed="${x === p}">Pack ${x.n}${w.includes(x.n) ? `<b aria-label="gewählt">✓</b>` : ""}</button>`).join("")}</div>
       ${p.u ? `<p class="abschnitt">${esc(p.u)}</p>` : ""}
       <button type="button" class="gross${drin ? " ch-drin" : ""}" id="ch_nimm">${drin ? "✓ Ist dabei – rausnehmen" : "Dieses Pack nehmen"}</button>
@@ -1370,6 +1375,8 @@ function chaosBeispiele(t, n = 4) {
   return wahl;
 }
 function chaosBuzzern(nr) {
+  const cube = S.cubes.find(x => x.id === (S.drafts.find(d => d.id === S.draftId) || {}).cube && x.packs); let bunt = false; try { bunt = JSON.parse(S.z).bunt; } catch (e) {}
+  const moeglich = cube ? (bunt ? cube.toepfe || [] : chaosPacks(cube)) : [];
   zeichneDraft(false);
   const packs = chaosTisch().map(r => r[0]), box = $("#band");
   if (!packs.length) return;
@@ -1400,7 +1407,7 @@ function chaosBuzzern(nr) {
       sichern(undefined, nr + 1);
       const aufbauen = () => {
         box.classList.add("abgelegt"); box.querySelector(".band-text").remove(); box.querySelector(".buzzer").remove();
-        box.insertAdjacentHTML("beforeend", `<div class="band-ergebnis"><img src="chaos/${esc(p.b)}.jpg" alt=""><div class="band-text"><b style="color:${esc(p.c)}">${esc(p.t)}</b><p>${esc(p.i)}</p></div></div>
+        box.insertAdjacentHTML("beforeend", `<div class="band-ergebnis"><img src="chaos/${esc(p.b)}.jpg" alt=""><div class="band-text"><b style="color:${esc(p.c)}">${esc(p.t)}</b><p>${esc(sorteText(p, moeglich))}</p></div></div>
           ${karten.length ? `<div class="band-karten"><p>Das könnte drin sein</p><div>${karten.map(k => karteHtml(k)).join("")}</div></div>` : ""}
           <button type="button" class="gross" id="band_weiter">${letzte ? "Alle deine Packs" : `Weiter zu Pack ${nr + 2}`}</button>`);
         return box.querySelector(".band-ergebnis img");
