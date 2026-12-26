@@ -60,8 +60,11 @@ def _packs_bunt(p, alter, rnd, je=2):
             soll, k = dict(rnd.choice(topf["sig"])), []
             tabu = set()
             neun = sorted((i for l in vorrat.values() for i in l if k_[i]["name"] in P9), key=lambda i: (alter.get(i, 0), rnd.random()))
-            if neun and (topf["t"] in ("Power", "Old School") or mit):        # höchstens eine Karte der Power 9 je Pack, bei Old School zwei
-                k += neun[:2 if topf["t"] == "Old School" else 1]
+            if neun and (topf["t"] in ("Power", "Old School") or mit):        # höchstens eine Karte der Power 9 je Pack, bei Old School ein Mox und ein Zauber
+                mox = lambda i: k_[i]["name"].startswith("Mox")
+                k += neun[:1]
+                if topf["t"] == "Old School":
+                    k += [i for i in neun if mox(i) != mox(neun[0])][:1]
                 for i in k:
                     tabu.update(k_[i].get("feind") or [])
             fehlt = []
